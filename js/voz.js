@@ -12,6 +12,8 @@ const LONGA = 340; // letras: uma frase maior que isto é lida em pedaços
 const CHAMADA = /(?<=\p{Ll}[.,;:!?…”"’»)]{0,3})\d{1,3}(?=$|[\s.,;:!?)”"»])/gu;
 const DENOTA = /^\s*(?:\d{1,3}|[*†‡]{1,3})(?=[\s.)]|$|\p{L})[.)]?\s*/u;
 
+const SONUMERO = /^[\W_]*\d{1,4}[\W_]*$/;
+
 const semNumero = (l) => l.toLowerCase().replace(/[\d\W_]+/gu, ' ').trim();
 
 /** As frases de um livro, página por página, a partir do texto que text.js leu. */
@@ -21,6 +23,7 @@ export class Frases {
     this.mem = new Map();
     this.cab = new Map();
     this.comNotas = true;
+    this.corre = new Set(); // páginas que trazem no alto o título que corre, miúdo, com o número ao lado
     this.rodape = new Map(); // página → letra em que começam as notas de rodapé (Infinity: não há)
   }
 
@@ -49,12 +52,16 @@ export class Frases {
       return this.rodape.get(n);
     }
     const ls = t.lines.map((l) => ({ a: l.a, h: l.h, t: t.str.slice(l.a, l.b).trim() })).filter((l) => l.t).sort((p, q) => p.a - q.a);
+    if (ls.length > 4 && SONUMERO.test(ls[1].t)) {
+      const hs = ls.slice(2).map((l) => l.h).sort((a, b) => a - b);
+      if (ls[0].h < 0.92 * hs[hs.length >> 1]) this.corre.add(n);
+    }
     while (ls.length && /^[\W_]*\d{0,4}[\W_]*$/.test(ls[ls.length - 1].t)) ls.pop();
     let r = Infinity;
     const fim = ls.slice(-3).map((l) => l.h).sort((a, b) => a - b)[Math.min(1, ls.length - 1)];
     let i = ls.length;
     while (i > 0 && ls[i - 1].h < 1.07 * fim) i--;
-    if (i > 0 && i < ls.length && ls[i - 1].h > 1.07 * fim && ls.slice(i).some((l) => DENOTA.test(l.t))) r = ls[i].a;
+    if (i > 0 && i < ls.length && ls[i - 1].h > 1.07 * fim && ls.slice(i).some((l) => !SONUMERO.test(l.t) && DENOTA.test(l.t)) && ls.slice(0, i).filter((l) => /\p{Ll}{2}/u.test(l.t)).length > 1) r = ls[i].a; // (só um título em cima: é a abertura de um capítulo)
     this.rodape.set(n, r);
     return r;
   }
@@ -80,6 +87,7 @@ export class Frases {
       else for (const x of [...l.slice(0, 2), ...l.slice(-2)]) perto.push(semNumero(x.t));
     }
     const fora = (l, i) => {
+      if (!i && this.corre.has(n)) return true;
       if (i > 1 && i < ls.length - 2) return false;
       const t = l.t.trim();
       if (/^[\W_]*(?:\d{1,4}|[ivxlc]{1,7})[\W_]*$/iu.test(t)) return true;
