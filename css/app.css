@@ -3044,3 +3044,9 @@ svg.fig {
     font-size: 18px;
   }
 }
+/* (num celular em pé não cabe mais uma coisa na barra) */
+@media (max-width: 640px) {
+  #cheia-btn {
+    display: none !important;
+  }
+}

@@ -47,6 +47,7 @@ export const ICON = {
   airy: svg('<path d="M4.4 5.4h15.2M4.4 12h15.2M4.4 18.6h15.2"/>'),
   narrow: svg('<path d="M5 3.6h14v16.8H5z"/><path d="M7.6 7.4h8.8M7.6 10.6h8.8M7.6 13.8h8.8M7.6 17h8.8" stroke-width="1.3"/>'),
   broad: svg('<path d="M5 3.6h14v16.8H5z"/><path d="M9.6 9.2h4.8M9.6 12h4.8M9.6 14.8h4.8" stroke-width="1.3"/>'),
+  cheia: svg('<path d="M4.4 9V4.4H9M15 4.4h4.6V9M19.6 15v4.6H15M9 19.6H4.4V15"/>'),
   calm: svg('<path d="M4 12h16"/>'),
   lively: svg('<path d="M3.4 12c1.4-6.4 2.9-6.4 4.3 0s2.9 6.4 4.3 0 2.9-6.4 4.3 0 2.9 6.4 4.3 0"/>'),
   press: svg('<path d="M2.8 13.4c4.6-5.2 8.4-7.6 18.4-4.6-6.4.6-10.6 7.4-18.4 4.6z" fill="currentColor"/>'),

@@ -15,6 +15,7 @@ A fork of **[proclus381/folio](https://github.com/proclus381/folio)**, the PDF a
 - Tears and burns that go through the whole block of pages and stop before the words.
 - 25 paper markers in 10 colours, on a sheet you lay on the table. They age with the book.
 - Pens, pencils, markers and every other button are things on the table, and come out when the mouse goes to the edge. Menus are sheets of paper.
+- Full screen, from a picture frame on the table or the `F` key.
 - A dragged page has weight: it lags, twists and settles. Turning many pages in a row gets faster.
 
 **Reading**

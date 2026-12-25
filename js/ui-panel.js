@@ -617,6 +617,7 @@ const HOW = `<section><div class="how">
   ['M', tr('Reading glass')],
   ['V', tr('Read aloud; Space pauses')],
   ['L', tr('Light and room')],
+  ['F', tr('Full screen')],
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`)
   .join('')}</section>`;

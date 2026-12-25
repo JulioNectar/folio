@@ -36,6 +36,7 @@ export class UI {
     this.rato = matchMedia('(hover: hover) and (pointer: fine)').matches; // reads with a mouse (or with a finger)
     for (const el of document.querySelectorAll('[data-i]')) setIcon(el, el.dataset.i, el.dataset.n);
     papelDosMenus();
+    this.telaCheia();
     this.bind();
     this.initShelf();
     this.initRoom();
@@ -160,6 +161,29 @@ export class UI {
     el.style.top = top ? `${Math.round(b.bottom + 9)}px` : 'auto';
     el.style.bottom = top ? 'auto' : `${Math.round(H - $('tray').getBoundingClientRect().top + (this.popped.id === 'ink-pop' ? 26 : 10))}px`;
     el.style.setProperty('--from', top ? '-8px' : '8px');
+  }
+
+  /** A tela inteira: o botão (que só existe onde o navegador deixa) e a tecla F. */
+  telaCheia() {
+    const d = document;
+    const b = $('cheia-btn');
+    b.hidden = !(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+    b.addEventListener('click', () => this.trocarTela());
+    const muda = () => {
+      const on = !!(d.fullscreenElement || d.webkitFullscreenElement);
+      b.setAttribute('aria-pressed', String(on));
+      nameIt(b, on ? tr('Leave full screen') : tr('Full screen'));
+    };
+    d.addEventListener('fullscreenchange', muda);
+    d.addEventListener('webkitfullscreenchange', muda);
+  }
+
+  trocarTela() {
+    const d = document;
+    const raiz = d.documentElement;
+    if ($('cheia-btn').hidden) return;
+    const feito = d.fullscreenElement || d.webkitFullscreenElement ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (raiz.requestFullscreen || raiz.webkitRequestFullscreen).call(raiz);
+    if (feito && feito.catch) feito.catch(() => {});
   }
 
   /** Close whatever popover is open. True if one was. */

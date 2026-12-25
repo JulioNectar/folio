@@ -475,6 +475,43 @@ export const COISAS = {
     q.por(new THREE.SphereGeometry(2, 14, 10).scale(1.3, 1, 1), 'vinho', [19.4, -15.3, 1.7]);
     return { geo: q.geo, arte, gira: -0.08 };
   },
+  moldura() {
+    // um quadro de moldura dourada: a cena toda, sem mais nada em volta
+    const q = new Peca();
+    const aro = (w, h, l) => {
+      const s = poligono([[-w, -h], [w, -h], [w, h], [-w, h]]);
+      const f = new THREE.Path();
+      f.moveTo(-w + l, -h + l).lineTo(-w + l, h - l).lineTo(w - l, h - l).lineTo(w - l, -h + l).closePath();
+      s.holes.push(f);
+      return s;
+    };
+    q.por(caixa(46, 36, 1.6, 0.2), 'nogueira');
+    q.por(chapa(aro(24, 19, 6), 4.4, 1.3), 'latao');
+    q.por(chapa(aro(25.5, 20.5, 2.6), 6, 1), 'latao');
+    for (const x of [-1, 1]) for (const y of [-1, 1]) q.por(torno([[0, 0], [2.7, 0], [2.7, 6.4], [1.6, 7.6], [0, 7.8]], 18).rotateX(Math.PI / 2), 'latao', [22.6 * x, 17.6 * y, 0]);
+    q.por(face(37, 27), 'papel', [0, 0, 1.8], [0, 0, 0], 1);
+    const arte = tela(37, 27, (g, W, H) => {
+      const ceu = g.createLinearGradient(0, -H / 2, 0, 5);
+      ceu.addColorStop(0, '#5d86a3');
+      ceu.addColorStop(0.65, '#e9c58c');
+      ceu.addColorStop(1, '#f3dcae');
+      g.fillStyle = ceu;
+      g.fillRect(-W / 2, -H / 2, W, H);
+      g.fillStyle = '#fbeec4';
+      g.beginPath();
+      g.arc(5, 0.5, 3, 0, Math.PI * 2);
+      g.fill();
+      for (const [cor, y, a, b] of [['#7f9a8c', 3, 5, 0.5], ['#557a5c', 6.5, 3.4, 2.4], ['#2f5140', 10, 2.4, 4.6]]) {
+        g.fillStyle = cor;
+        g.beginPath();
+        g.moveTo(-W / 2, H / 2);
+        for (let x = -W / 2; x <= W / 2; x += 1) g.lineTo(x, y - a * Math.sin(x * 0.16 + b));
+        g.lineTo(W / 2, H / 2);
+        g.fill();
+      }
+    });
+    return { geo: q.geo, arte, gira: -0.05 };
+  },
   engrenagem() {
     const s = new THREE.Shape();
     const n = 10;

@@ -1729,6 +1729,11 @@ class App {
   onKey(e) {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+      this.ui.trocarTela();
+      e.preventDefault();
+      return;
+    }
     if (this.ui.naBiblioteca) return this.ui.bibKey(e);
     if (this.reader.isOpen && e.key === 'Tab') this.ui.mostrarTudo();
     else if (this.reader.isOpen && !READING_KEYS.has(e.key)) this.ui.pokeChrome();

@@ -24,6 +24,7 @@ const TUDO = [
   ['light-btn', 'fosforos', 'cima'],
   ['add-btn', 'pacote', 'cima'],
   ['settings-btn', 'engrenagem', 'cima'],
+  ['cheia-btn', 'moldura', 'cima', { soma: true }],
   ['tray-pages', 'tira', 'baixo', { larga: true }],
   ['rb-pen', 'pen', 'baixo', { mao: 'pen' }],
   ['rb-pencil', 'pencil', 'baixo', { mao: 'pencil' }],

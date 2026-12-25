@@ -400,6 +400,8 @@ export const PT = {
   'Reading glass': 'Lupa',
   'Read aloud; Space pauses': 'Ler em voz alta; Espaço pausa',
   'Light and room': 'Luz e ambiente',
+  'Full screen': 'Tela inteira',
+  'Leave full screen': 'Sair da tela inteira',
   Brightness: 'Brilho',
   Wick: 'Pavio',
   Dimmer: 'Intensidade',
