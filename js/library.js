@@ -100,7 +100,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         escanV: ESCAN_V,
         ...(escan && { escan }),
         look,
-        estreia: estreiaDoLivro(),
+        estreia: estreiaDoLivro(fp),
         coverV: COVER_V,
         shelf,
         shelfName,
@@ -162,7 +162,7 @@ export async function makeBook(file, buf, fingerprint, step) {
       outline: (await readOutline(doc)).slice(0, 400),
       fingerprint,
       look: chooseLook(id, title, { ...analysis, designed: !!own }),
-      estreia: estreiaDoLivro(),
+      estreia: estreiaDoLivro(fingerprint),
       coverV: COVER_V,
       capaV: 1,
       cut: 1, // (its cover is a picture of its own: every page is inside)

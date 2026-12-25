@@ -193,7 +193,16 @@ const WAS = { wove: 2.05, antique: 2.6 };
 // o de sempre. Fica em `meta.estreia`, à parte de `meta.paper` (o que se escolheu para ele, que vale mais).
 const SORTEADOS = ['surface', 'sheen', 'shade', 'age', 'wear', 'rasgos', 'queimado'];
 export const PESO_DE_ESTREIA = 100; // g/m²
-export function estreiaDoLivro(acaso = Math.random) {
+/** Sorteado uma vez só: a semente é o próprio livro, e por isso o mesmo livro chega sempre no mesmo estado. */
+export function estreiaDoLivro(semente) {
+  let h = 2166136261;
+  for (const c of String(semente)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const acaso = () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   const e = { v: 2, gsm: PESO_DE_ESTREIA };
   for (const k of SORTEADOS) e[k] = Math.round(acaso() * 20) / 100;
   return e;
