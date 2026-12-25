@@ -5,7 +5,7 @@ import { ICON, nameIt } from './icons.js';
 import { sectionsOf } from './arrange.js';
 import { fromOf, pageOf, readTo } from './leaves.js';
 import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.js';
-import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.js';
+import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings, papelDe } from './paper.js';
 import { SPINES } from './stamping.js';
 import * as store from './store.js';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
@@ -88,14 +88,14 @@ export class PanelUI {
 
   // ------------------------------------------------------------------ every book
   /** Tap one to go to it. With the ticks: tap several (or tick them all), and the bin takes them. */
-  openIndex() {
+  openIndex(tirar = false) {
     const app = this.app;
     const metas = app.sortedMetas();
     const cur = app.currentMeta();
     const body = this.openPanel(
       'index',
       books(metas.length),
-      `<div class="confirm" id="bulk-confirm" style="margin:4px 0 12px" hidden><button type="button" class="btn red" data-act="yes" aria-label="${tr('Delete them')}">${ICON.trash}<b class="count"></b>${ICON.check}</button><button type="button" class="btn" data-act="no" aria-label="${tr('Keep them')}">${ICON.close}</button></div>
+      `<div id="leva-fora" hidden><button type="button" class="btn" data-act="all"></button><button type="button" class="btn red" data-act="delete"></button></div>
        <ul class="rows books">${metas
          .map((m) => {
            const s = spineSize(app, m);
@@ -103,9 +103,7 @@ export class PanelUI {
            return `<li><button type="button" data-id="${esc(m.id)}" class="${cur && cur.id === m.id ? 'here' : ''}"><span class="tick" aria-hidden="true">${ICON.check}</span><span class="sp" aria-hidden="true"><i class="cloth" data-kind="${bindingKind(m.look)}" style="--w:${s.w};--h:${s.h};--c:${m.look.cloth}"></i></span><span class="w"><b>${esc(m.title)}</b>${m.author ? `<small>${esc(m.author)}</small>` : ''}</span>${p ? `<span class="ring" style="--p:${p}" role="img" aria-label="${tr('{0} percent read', p)}"></span>` : ''}</button></li>`;
          })
          .join('')}</ul>`,
-      `${field('f-books', tr('Search your books'))}<button type="button" class="ib" data-act="delete" aria-label="${tr('Delete the ticked books')}" title="${tr('Delete the ticked books')}" hidden>${ICON.trash}<b class="count"></b></button>
-       <button type="button" class="ib" data-act="all" aria-label="${tr('Tick all')}" title="${tr('Tick all')}" hidden>${ICON.all}</button>
-       <button type="button" class="ib" data-act="select" aria-label="${tr('Tick several')}" title="${tr('Tick several')}" aria-pressed="false">${ICON.select}</button>`,
+      `${field('f-books', tr('Search your books'))}<button type="button" class="ib" data-act="select" aria-label="${tr('Tick several')}" title="${tr('Tick several')}" aria-pressed="false">${ICON.select}</button>`,
     );
     const list = body.querySelector('.rows');
     const here = list.querySelector('.here');
@@ -122,6 +120,7 @@ export class PanelUI {
           n += hit;
         }
         this.panel.querySelector('.find .n').textContent = words.length ? n : '';
+        sync();
       });
       typing(find, () => {
         const b = [...list.querySelectorAll('[data-id]')].find((x) => !x.parentElement.hidden);
@@ -132,52 +131,90 @@ export class PanelUI {
     const picked = new Set();
     const act = (a) => this.panel.querySelector(`[data-act="${a}"]`);
     const on = () => list.classList.contains('selecting');
-    const sync = () => {
-      act('select').setAttribute('aria-pressed', String(on()));
-      act('all').hidden = !on();
-      if (find) find.parentElement.hidden = on();
-      $('panel-name').hidden = !!find && !on();
-      act('delete').hidden = !on() || !picked.size;
-      this.panel.querySelectorAll('.count').forEach((c) => (c.textContent = picked.size || ''));
-      list.querySelectorAll('[data-id]').forEach((b) => b.parentElement.classList.toggle('picked', picked.has(b.dataset.id)));
-      if (!picked.size) $('bulk-confirm').hidden = true;
+    // (depois de uma busca: só os que ela deixou)
+    const vistos = () => [...list.querySelectorAll('[data-id]')].filter((b) => !b.parentElement.hidden).map((b) => b.dataset.id);
+    const todos = () => {
+      const v = vistos();
+      return v.length > 0 && v.every((id) => picked.has(id));
     };
+    const sync = () => {
+      this.tirando = on();
+      act('select').setAttribute('aria-pressed', String(on()));
+      $('leva-fora').hidden = !on();
+      act('all').textContent = todos() ? tr('None of them') : tr('All {0}', vistos().length);
+      act('delete').disabled = !picked.size;
+      act('delete').innerHTML = `${ICON.trash}<span>${picked.size === 1 ? tr('Remove 1 book') : picked.size ? tr('Remove {0} books', picked.size) : tr('Remove')}</span>`;
+      list.querySelectorAll('[data-id]').forEach((b) => {
+        b.parentElement.classList.toggle('picked', picked.has(b.dataset.id));
+        if (on()) b.setAttribute('aria-pressed', String(picked.has(b.dataset.id)));
+        else b.removeAttribute('aria-pressed');
+      });
+    };
+    const marcar = (id, sim) => (sim ? picked.add(id) : picked.delete(id));
     act('select').addEventListener('click', () => {
       list.classList.toggle('selecting');
       picked.clear();
       sync();
     });
     act('all').addEventListener('click', () => {
-      // (after a search: the ones it left)
-      const seen = metas.filter((m) => !list.querySelector(`[data-id="${CSS.escape(m.id)}"]`).parentElement.hidden);
-      const every = picked.size === seen.length;
-      picked.clear();
-      if (!every) for (const m of seen) picked.add(m.id);
+      const sim = !todos();
+      for (const id of vistos()) marcar(id, sim);
       sync();
     });
+    // (sem perguntar: o aviso que vem oferece desfazer)
     act('delete').addEventListener('click', () => {
-      $('bulk-confirm').hidden = false;
-      body.scrollTop = 0;
-    });
-    act('no').addEventListener('click', () => ($('bulk-confirm').hidden = true));
-    act('yes').addEventListener('click', () => {
       const gone = metas.filter((m) => picked.has(m.id));
       this.closePanel();
       app.removeBooks(gone);
     });
+    // marcar vários: arrastar o mouse por cima, ou Shift do último ao de agora
+    let ultimo = null;
+    let pincel = null; // o que o mouse, apertado, vai fazendo por onde passa
+    let doRato = false;
+    const um = (id, faixa) => {
+      const sim = !picked.has(id);
+      const v = vistos();
+      const [a, b] = [v.indexOf(ultimo), v.indexOf(id)];
+      if (faixa && a >= 0) for (const x of v.slice(Math.min(a, b), Math.max(a, b) + 1)) marcar(x, true);
+      else marcar(id, sim);
+      ultimo = id;
+      sync();
+      return picked.has(id);
+    };
+    list.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-id]');
+      doRato = false;
+      if (!b || !on() || e.pointerType !== 'mouse' || e.button) return;
+      doRato = true;
+      pincel = um(b.dataset.id, e.shiftKey);
+      e.preventDefault();
+    });
+    list.addEventListener('pointerover', (e) => {
+      if (pincel === null) return;
+      if (!(e.buttons & 1)) return void (pincel = null);
+      const b = e.target.closest('[data-id]');
+      if (!b || picked.has(b.dataset.id) === pincel) return;
+      marcar(b.dataset.id, pincel);
+      ultimo = b.dataset.id;
+      sync();
+    });
+    list.addEventListener('dragstart', (e) => e.preventDefault());
     list.addEventListener('click', (e) => {
       const b = e.target.closest('[data-id]');
+      pincel = null;
       if (!b) return;
       const { id } = b.dataset;
       if (on()) {
-        if (!picked.delete(id)) picked.add(id);
-        sync();
+        if (!doRato) um(id, e.shiftKey);
+        doRato = false;
         return;
       }
       this.closePanel();
       if (app.reader.isOpen) app.openBookById(id);
       else app.selectBook(id);
     });
+    if (tirar) list.classList.add('selecting');
+    sync();
   }
 
   // ------------------------------------------------------------------ one of your shelves
@@ -394,7 +431,7 @@ export class PanelUI {
          ${meta.text ? `<section><button type="button" class="more" data-act="type">${ICON.type}<span>${tr('Type')}</span>${ICON.right}</button></section>` : ''}
          ${meta.text ? '' : `<section><h3>${tr('Scan')}</h3><div class="line"><span>${tr('Clean shadows and edges')}</span><button type="button" class="switch" role="switch" id="es-limpa" aria-checked="${!!(meta.escan && meta.escan.limpa)}" aria-label="${tr('Clean shadows and edges')}"></button></div><div class="line"><span>${tr('Split double pages')}</span><button type="button" class="switch" role="switch" id="es-dupla" aria-checked="${!!(meta.escan && meta.escan.dupla)}" aria-label="${tr('Split double pages')}"></button></div></section>
          <section><h3>${tr('Reading|way')}</h3><div class="line"><span>${tr('From right to left')}</span><button type="button" class="switch" role="switch" id="es-avesso" aria-checked="${!!meta.rtl}" aria-label="${tr('From right to left')}"></button></div></section>`}
-         <section><h3>${tr('Paper')}</h3><div id="pe-book"></div><button type="button" class="btn" data-act="paper-lib"${meta.paper ? '' : ' hidden'}>${tr('Like the others')}</button></section>
+         <section><h3>${tr('Paper')}</h3><div id="pe-book"></div><button type="button" class="btn" data-act="paper-lib"${meta.paper || meta.estreia ? '' : ' hidden'}>${tr('Like the others')}</button></section>
          <section><p class="quiet">${esc(meta.fileName || '')}<br>${tr('{0}, {1} pages', bytes(meta.size), meta.pages)}</p>
            <div class="confirm" style="margin-top:12px"><button type="button" class="btn" data-act="export" aria-label="${tr('Export the PDF with its marks')}" title="${tr('Export the PDF with its marks')}" style="flex:1">${ICON.share}</button><div style="flex:1">${binRow('remove', tr('Remove the book'), tr('Remove it, with its marks'))}</div></div></section>
        </div>`,
@@ -561,10 +598,11 @@ export class PanelUI {
       app.setBookPaper(meta, st, { final });
       back.hidden = false;
     };
-    const base = () => (meta.text && meta.text.sheet) || app.libraryPaper;
+    const base = () => papelDe({ ...meta, paper: null }, app.libraryPaper);
     const sheet = meta.text && meta.text.sheet && meta.text.sheet.type;
     this.mountPaperEditor(q('#pe-book'), meta.paper || base(), own, sheet);
     back.addEventListener('click', () => {
+      delete meta.estreia;
       app.setBookPaper(meta, null);
       this.mountPaperEditor(q('#pe-book'), base(), own, sheet);
       back.hidden = true;
@@ -618,6 +656,7 @@ const HOW = `<section><div class="how">
   ['V', tr('Read aloud; Space pauses')],
   ['L', tr('Light and room')],
   ['F', tr('Full screen')],
+  ['Delete', tr('Remove the book in front')],
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`)
   .join('')}</section>`;

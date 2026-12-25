@@ -512,6 +512,32 @@ export const COISAS = {
     });
     return { geo: q.geo, arte, gira: -0.05 };
   },
+  cesto() {
+    // um cesto de papéis, de arame, com duas folhas amassadas
+    const q = new Peca();
+    const alto = 38;
+    const raio = (k) => 12.5 + 6 * k; // (k: 0 no fundo, 1 na boca)
+    const deitado = 0.36; // (visto um pouco de cima)
+    q.por(new THREE.CylinderGeometry(raio(1) - 1.4, raio(0) - 1, alto - 2, 30, 1, true).rotateX(deitado), ['#6b5136', 0.8, 0], [0, 0, 12]);
+    for (const [k, r] of [[0, 1.3], [0.34, 0.7], [0.67, 0.7], [1, 1.7]]) q.por(new THREE.TorusGeometry(raio(k), r, 9, 40).rotateX(Math.PI / 2).translate(0, alto * (k - 0.5), 0).rotateX(deitado), k === 1 || !k ? 'latao' : 'latao2', [0, 0, 12]);
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * 2 * Math.PI;
+      const torto = Math.atan2(raio(1) - raio(0), alto);
+      q.por(new THREE.CylinderGeometry(0.55, 0.55, alto, 6).rotateZ(-torto).translate((raio(0) + raio(1)) / 2, 0, 0).rotateY(a).rotateX(deitado), 'latao2', [0, 0, 12]);
+    }
+    for (const [x, y, z, r, s] of [[-5, 18.5, 17, 8, 1], [7, 17, 19, 7, 2]]) {
+      const g = new THREE.IcosahedronGeometry(r, 2);
+      const P = g.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const [a, b, c] = [P.getX(i), P.getY(i), P.getZ(i)];
+        const m = 1 + 0.13 * Math.sin(a * 1.7 + s) * Math.cos(b * 1.9 - s) + 0.09 * Math.sin(c * 2.6 + a + 2 * s);
+        P.setXYZ(i, a * m, b * m, c * m);
+      }
+      g.computeVertexNormals();
+      q.por(g, s === 1 ? 'papel' : 'papel2', [x, y, z]);
+    }
+    return { geo: q.geo };
+  },
   engrenagem() {
     const s = new THREE.Shape();
     const n = 10;

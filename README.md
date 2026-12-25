@@ -22,6 +22,8 @@ They are not signed by Microsoft or Apple, so the first time:
 - Tears and burns that go through the whole block of pages and stop before the words.
 - 25 paper markers in 10 colours, on a sheet you lay on the table. They age with the book.
 - Pens, pencils, markers and every other button are things on the table, and come out when the mouse goes to the edge. Menus are sheets of paper.
+- A new library opens in a room drawn by lot (wall, board and light), and each new book comes with a little age, wear and burning of its own.
+- Many books removed at once, from the wastepaper basket on the wall, with an undo.
 - Full screen, from a picture frame on the table or the `F` key.
 - A dragged page has weight: it lags, twists and settles. Turning many pages in a row gets faster.
 

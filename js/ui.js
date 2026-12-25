@@ -223,7 +223,7 @@ export class UI {
 
   setCount(n) {
     $('empty').hidden = n > 0;
-    for (const id of ['details-btn', 'now-btn', 'find-btn', 'sort-btn']) $(id).disabled = n === 0;
+    for (const id of ['details-btn', 'now-btn', 'find-btn', 'sort-btn', 'cesto-btn']) $(id).disabled = n === 0;
   }
 
   setTheme(theme) {
@@ -466,13 +466,13 @@ export class UI {
   }
 
   /** A file that is ready and waits for a tap. → true once it's tapped, false if something else was said since. */
-  offer(name) {
-    this.toast(name, 300000);
+  offer(name, faz = tr('Save'), ms = 300000) {
+    this.toast(name, ms);
     const t = $('toast');
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
-    b.textContent = tr('Save');
+    b.textContent = faz;
     t.append(b);
     t.classList.add('offer');
     return new Promise((done) => {
@@ -483,6 +483,10 @@ export class UI {
         done(yes);
         if (yes) this.hideToast();
       };
+      if (ms < 300000) {
+        clearTimeout(this.toastT);
+        this.toastT = setTimeout(() => this.hideToast(), ms);
+      }
       b.addEventListener('click', () => this.taken && this.taken(true));
     });
   }

@@ -1,5 +1,6 @@
 // The room: what light you read by, the wall, the board the books stand on.
 import { tr } from './i18n.js';
+import { mudarDeSala } from './ambiente.js';
 import { ICON, nameIt } from './icons.js';
 import { DIM, LIGHTS } from './lighting.js';
 import { PLANK_STYLES } from './shelfdeco.js';
@@ -87,6 +88,12 @@ export class RoomUI {
       if (!b) return;
       this.app.setArrangement({ plank: b.dataset.board });
       this.syncRoom();
+    });
+    $('lp-dado').addEventListener('click', () => {
+      mudarDeSala(this.app);
+      this.syncRoom();
+      this.lightRows(true);
+      this.syncLight(L());
     });
     $('light-pop').addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
   }

@@ -6,6 +6,7 @@ import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
 import { Lighting } from './lighting.js';
 import { Palette, WALLS } from './palette.js';
+import { estrear } from './ambiente.js';
 import { Stage } from './stage.js';
 import { LampShow } from './lampshow.js';
 import { Titles } from './titles.js';
@@ -31,7 +32,7 @@ import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveSh
 import { chooseLook, hexToRgb, luminance } from './textures.js';
 import { PaperMaps } from './papermaps.js';
 import { printOf, resetBook } from './textbook.js';
-import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
+import { papelDe, fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
 import { clamp, easeInOutCubic, lerp, smoothDamp } from './anim.js';
 import { Mesa } from './mesa.js';
 
@@ -96,14 +97,35 @@ async function retryFailedFonts() {
 // with these you read on, or look closer: they don't call the bars over the text
 const READING_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'PageUp', 'PageDown', '+', '=', '-', '0', 'Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'CapsLock']);
 
+// Livros de saída (removeBooks): quanto dura a despedida, e quem são
+const DESPEDIDA = 9000; // ms
+const SAIDA = 'folio-saindo';
+function anotarSaida(ids) {
+  try {
+    if (ids.length) localStorage.setItem(SAIDA, JSON.stringify(ids));
+    else localStorage.removeItem(SAIDA);
+  } catch {
+    /* sem onde anotar */
+  }
+}
+function saidaAnotada() {
+  try {
+    return JSON.parse(localStorage.getItem(SAIDA) || '[]').map((id) => [id, null]);
+  } catch {
+    return [];
+  }
+}
+
 class App {
   constructor() {
+    estrear(); // (a sala da primeira vez, antes de se ler o que está guardado)
     this.recuo = { k: 1, y: 0, paraK: 1, paraY: 0, vk: { v: 0 }, vy: { v: 0 } };
     this.desvio = { x: 0, y: 0, de: [0, 0], para: [0, 0], t: 1, dur: 0.62 };
     this.canvas = document.getElementById('stage');
     this.isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
     this.penSeen = false;
     this.metas = [];
+    this.saindo = new Map(saidaAnotada()); // (os que ficaram a meio, se a página fechou)
     this.sort = ORDERS.some((o) => o.key === pref('sort', 'added')) ? pref('sort', 'added') : 'added';
     this.group = GROUPS.some((g) => g.key === pref('group', 'none')) ? pref('group', 'none') : 'none';
     this.reverse = pref('reverse', '0') === '1';
@@ -163,6 +185,7 @@ class App {
       }
       buscar();
     }, 60e3);
+    if (this.saindo.size) this.saidaT = setTimeout(() => this.despedir(), DESPEDIDA);
     this.lighting.restore(); // the room light left on last time
     this.ui.syncLight(this.lighting);
     store.persist();
@@ -276,7 +299,7 @@ class App {
   }
 
   async loadLibrary(selectId, { animate = false } = {}) {
-    this.metas = await store.listBooks();
+    this.metas = await this.guardados();
     // books from before one type system for every spine were given a random style (serif, mono or sans): they
     // take the house style once; a style picked later in Details stays
     const retype = this.metas.filter((m) => m.look && (m.look.type || 0) < 2);
@@ -580,7 +603,7 @@ class App {
   // ---------------------------------------------------------------- paper
   /** A book's paper, ready for the renderer: its own, or the library's (paper.js). */
   paperFor(meta) {
-    return resolvePaper(meta.paper || (meta.text && meta.text.sheet) || this.libraryPaper, {
+    return resolvePaper(papelDe(meta, this.libraryPaper), {
       scanTone: meta.pageTone || null,
       lived: this.livingWear ? this.livedWear(meta) : 0,
       type: fromType(meta),
@@ -609,6 +632,10 @@ class App {
     if (this.reader.isOpen && !this.reader.meta.paper) this.reader.applyPaper(!final);
     if (!final) return;
     saveLibraryPaper(this.libraryPaper);
+    // (foi escolhido para todos: os que ainda estavam como chegaram passam a segui-lo)
+    const novos = this.metas.filter((m) => m.estreia);
+    for (const m of novos) delete m.estreia;
+    if (novos.length) store.putBooks(novos).catch((e) => console.warn('papel', e));
     this.repaper();
   }
 
@@ -1142,7 +1169,10 @@ class App {
     await this.loadLibrary(next && next.meta.id !== meta.id ? next.meta.id : null);
   }
 
-  /** Delete several books at once (the index's select mode): the open one closes first; the library reloads once. */
+  /**
+   * Tira vários livros de uma vez. Saem da estante já; de verdade só daqui a uns segundos, enquanto o aviso ainda oferece
+   * desfazer. O que está de saída fica anotado, para que fechar a página no meio não os traga de volta.
+   */
   async removeBooks(metas) {
     if (!metas.length) return;
     const ids = new Set(metas.map((m) => m.id));
@@ -1151,9 +1181,41 @@ class App {
       this.reader.close();
       return;
     }
-    for (const m of metas) await store.deleteBook(m.id);
-    const cur = this.currentMeta();
-    await this.loadLibrary(cur && !ids.has(cur.id) ? cur.id : null);
+    // (a estante fica no vizinho que sobra)
+    const fila = this.shelf.entries.map((e) => e.meta.id);
+    const i = this.shelf.selected;
+    const perto = [...fila.slice(i), ...fila.slice(0, i).reverse()].find((id) => !ids.has(id));
+    for (const m of metas) this.saindo.set(m.id, m);
+    anotarSaida([...this.saindo.keys()]);
+    clearTimeout(this.saidaT);
+    this.saidaT = setTimeout(() => this.despedir(), DESPEDIDA);
+    await this.loadLibrary(perto || null);
+    const n = this.saindo.size;
+    const msg = n === 1 ? tr('Removed: {0}', [...this.saindo.values()][0].title) : tr('{0} books removed', n);
+    if (await this.ui.offer(msg, tr('Undo'), DESPEDIDA - 300)) {
+      clearTimeout(this.saidaT);
+      const volta = metas[0].id;
+      this.saindo.clear();
+      anotarSaida([]);
+      await this.loadLibrary(volta);
+    }
+  }
+
+  /** Os que estavam de saída vão-se de vez. */
+  async despedir() {
+    clearTimeout(this.saidaT);
+    const ids = [...this.saindo.keys()];
+    if (!ids.length) return;
+    if (this.ui.taken) this.ui.hideToast();
+    for (const id of ids) await store.deleteBook(id).catch((e) => console.warn('remover', e));
+    for (const id of ids) this.saindo.delete(id);
+    anotarSaida([...this.saindo.keys()]);
+  }
+
+  /** Os livros guardados, menos os que estão de saída. */
+  async guardados() {
+    const l = await store.listBooks();
+    return this.saindo.size ? l.filter((m) => !this.saindo.has(m.id)) : l;
   }
 
   async exportBook(meta) {
@@ -1224,7 +1286,7 @@ class App {
       if (res.lost.length) parts.push(tr('missing: {0}{1}', res.lost.slice(0, 2).join(', '), res.lost.length > 2 ? (' ' + tr('and {0} more', res.lost.length - 2)) : ''));
       this.ui.toast(parts.join(', '), res.lost.length ? 9000 : 3000);
       if (this.reader.isOpen) {
-        this.metas = await store.listBooks().then((all) => all.map((m) => this.metas.find((x) => x.id === m.id) || m)); // (the open book stays the same object)
+        this.metas = await this.guardados().then((all) => all.map((m) => this.metas.find((x) => x.id === m.id) || m)); // (the open book stays the same object)
         this.libraryDirty = true;
         if (res.marked.includes(this.reader.meta.id)) await this.reader.reloadMarks();
         this.reader.syncFlags();
@@ -1386,7 +1448,7 @@ class App {
   queueImport(count, job) {
     if (this.importing) this.ui.toast(tr('{0} more to come', count), 1600);
     this.importing = (this.importing || 0) + 1;
-    this.imports = (this.imports || Promise.resolve()).then(job).catch((err) => {
+    this.imports = (this.imports || Promise.resolve()).then(() => this.despedir()).then(job).catch((err) => { // (o que estava de saída sai antes: pode ser o mesmo livro a voltar)
       console.error('import', err);
       this.ui.toast((tr('Import failed:') + ' ') + (err.message || err), 6000);
     }).finally(() => this.importing--);
@@ -1413,10 +1475,10 @@ class App {
     );
     this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
     if (res.added.length && !this.reader.isOpen) {
-      this.metas = await store.listBooks();
+      this.metas = await this.guardados();
       await this.loadLibrary(res.added[res.added.length - 1].id);
     } else if (res.added.length) {
-      this.metas = await store.listBooks();
+      this.metas = await this.guardados();
       this.libraryDirty = true;
     }
   }
@@ -1782,6 +1844,13 @@ class App {
         this.openSelected();
         e.preventDefault();
         break;
+      case 'Delete':
+      case 'Backspace': {
+        const m = this.currentMeta();
+        if (m && !e.repeat && !this.ui.panelMode) this.removeBooks([m]);
+        e.preventDefault();
+        break;
+      }
       case 'd':
         this.ui.openDetails(this.currentMeta());
         break;

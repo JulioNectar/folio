@@ -17,8 +17,10 @@ export class ShelfUI {
     $('add-folder-btn').addEventListener('click', folder);
     $('empty-add').addEventListener('click', files);
     $('empty-folder').addEventListener('click', folder);
+    $('empty-livre').addEventListener('click', () => this.openGratis());
 
     $('sort-btn').addEventListener('click', () => this.toggleArrangePop());
+    $('cesto-btn').addEventListener('click', () => (this.panelMode === 'index' && this.tirando ? this.closePanel() : this.openIndex(true)));
     const menu = (box, list, attr) =>
       box.insertAdjacentHTML('beforeend', list.map((o) => `<button type="button" role="radio" data-${attr}="${o.key}">${ICON[FIGURA_DE[o.key]]}<span>${esc(o.label)}</span><i class="v">${ICON.certo}</i></button>`).join(''));
     menu($('ap-group'), GROUPS, 'group');

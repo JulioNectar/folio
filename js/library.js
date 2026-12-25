@@ -5,6 +5,7 @@ import { tr } from './i18n.js';
 import { ESCAN_V, comoLivro, daDireita, examinar, partes } from './escan.js';
 import { openPdf, readMeta, readOutline, renderPageToCanvas, canvasToBlob, TONE_V } from './pdfdoc.js';
 import { chooseLook } from './textures.js';
+import { estreiaDoLivro } from './paper.js';
 import { bookDims } from './book3d.js';
 import { strokePolygons, strokeLook } from './ink.js';
 import { fromFor, leavesOf, startOf } from './leaves.js';
@@ -99,6 +100,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         escanV: ESCAN_V,
         ...(escan && { escan }),
         look,
+        estreia: estreiaDoLivro(),
         coverV: COVER_V,
         shelf,
         shelfName,
@@ -160,6 +162,7 @@ export async function makeBook(file, buf, fingerprint, step) {
       outline: (await readOutline(doc)).slice(0, 400),
       fingerprint,
       look: chooseLook(id, title, { ...analysis, designed: !!own }),
+      estreia: estreiaDoLivro(),
       coverV: COVER_V,
       capaV: 1,
       cut: 1, // (its cover is a picture of its own: every page is inside)

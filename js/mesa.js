@@ -21,6 +21,7 @@ const TUDO = [
   ['rb-cartela', 'folhinha', 'cima'],
   ['type-btn', 'tipo', 'cima'],
   ['details-btn', 'exlibris', 'cima', { soma: true }],
+  ['cesto-btn', 'cesto', 'cima', { soma: true }],
   ['light-btn', 'fosforos', 'cima'],
   ['add-btn', 'pacote', 'cima'],
   ['settings-btn', 'engrenagem', 'cima'],

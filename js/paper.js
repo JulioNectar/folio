@@ -189,6 +189,25 @@ export const saveStrongThrough = (on) => saveSwitch(STRONG_KEY, on);
 // with it the book, stays as thick as it was. (Settings saved since say v: 2.)
 const WAS = { wove: 2.05, antique: 2.6 };
 
+// Um livro novo não chega perfeito: cada ajuste do seu papel nasce sorteado no primeiro quinto do controle; só o peso é
+// o de sempre. Fica em `meta.estreia`, à parte de `meta.paper` (o que se escolheu para ele, que vale mais).
+const SORTEADOS = ['surface', 'sheen', 'shade', 'age', 'wear', 'rasgos', 'queimado'];
+export const PESO_DE_ESTREIA = 100; // g/m²
+export function estreiaDoLivro(acaso = Math.random) {
+  const e = { v: 2, gsm: PESO_DE_ESTREIA };
+  for (const k of SORTEADOS) e[k] = Math.round(acaso() * 20) / 100;
+  return e;
+}
+/** O papel de um livro: o seu; ou o do seu estilo (papiro, pergaminho…) ou o da biblioteca, com o que lhe coube na estreia. */
+export function papelDe(meta, biblioteca) {
+  if (meta.paper) return meta.paper;
+  const folha = meta.text && meta.text.sheet;
+  const e = meta.estreia;
+  if (!e) return folha || biblioteca;
+  // (um papiro continua papiro: só ganha a idade e o uso)
+  return folha ? { ...folha, age: e.age, wear: e.wear, rasgos: e.rasgos, queimado: e.queimado } : { ...e, type: biblioteca.type };
+}
+
 /** A paper's settings with every value filled in from its type. */
 export function fullSettings(p) {
   const T = PAPER_TYPES[p && p.type] || PAPER_TYPES.wove;
