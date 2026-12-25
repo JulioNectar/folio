@@ -17,6 +17,7 @@ const WORDS = {
   fr: 'les des une est que qui dans pas pour vous elle avec sur',
   it: 'che di non una per con sono della più gli come era',
   es: 'que los las una por con para del como más pero había',
+  pt: 'que não uma para com os do da em mais ao dos',
   la: 'et in est non ut cum quod ad qui sed quae esse atque enim',
 };
 /** { lang, greek (share of its letters) } */

@@ -1,0 +1,64 @@
+# Folio, extended
+
+A fork of **[proclus381/folio](https://github.com/proclus381/folio)**, the PDF and EPUB reader that shows your books as real 3D books. The reader, its paper, its light and its page turning are the work of its author. This fork adds what is listed below.
+
+[Em português](#em-português)
+
+![The shelf, and a menu on a sheet of paper](docs/shelf.jpg)
+![A torn, aged book with a sheet of paper markers beside it](docs/markers.jpg)
+![Tools lying on the table](docs/desk.jpg)
+![The room of free books](docs/library.jpg)
+
+## What this fork adds
+
+**The book as an object**
+- Tears and burns that go through the whole block of pages and stop before the words.
+- 25 paper markers in 10 colours, on a sheet you lay on the table. They age with the book.
+- Pens, pencils, markers and every other button are things on the table, and come out when the mouse goes to the edge. Menus are sheets of paper.
+- A dragged page has weight: it lags, twists and settles. Turning many pages in a row gets faster.
+
+**Reading**
+- Reading aloud, in the browser and offline. Click any sentence to carry on from there. (Portuguese voice.)
+- A dictionary and Wikipedia as a second 3D book, which lands beside yours and leafs to the word.
+- Notes on any passage; links and QR codes on the page can be clicked.
+- Books read from right to left.
+- A button (and the `X` key) to go to the facing page when zoomed in.
+
+**Scanned books**
+- Double pages are split; the shadow of the spine, dark borders and show-through are cleaned.
+
+**Library**
+- A room of free books from Project Gutenberg, with their covers: search, leaf through, take one to your shelf.
+- Books, notes and markers in SQLite, shared by your devices, through a small optional server.
+- English and Brazilian Portuguese (Settings → Language).
+
+**AI, optional, with your own DeepSeek key**
+- A map of the book (chapters, episodes, themes, characters), explanations of a passage, and conversation about it.
+
+## Run it
+
+```
+node servidor.mjs
+```
+
+Then open http://localhost:8795. It needs Node 22 or newer and installs nothing. Folio also runs as plain files on any static server, without the library on disk, the dictionary, the AI and the free books. See [SERVER.md](SERVER.md) for what is kept where and what leaves your computer.
+
+## Good to know
+- Tested in Chromium, on a desktop and in a phone-sized window. Not on real phones, nor in Safari or Firefox.
+- The AI has been tested against a simulated service only.
+- Comments and some names in the new files are in Portuguese.
+
+## Licence
+The original repository has no licence yet ([issue #5](https://github.com/proclus381/folio/issues/5)), so its code remains its author's, and this fork cannot grant rights to it. Other people's work included here is credited in [SERVER.md](SERVER.md), `voz/NOTICE` and the licence files in `assets/`.
+
+---
+
+## Em português
+
+Um fork do **[Folio, de proclus381](https://github.com/proclus381/folio)**, o leitor de PDF e EPUB que mostra os livros em 3D. O leitor, o papel, a luz e a virada das páginas são obra de quem o criou.
+
+**O que este fork acrescenta:** rasgos e queimaduras, marcadores de papel, ferramentas e menus como objetos sobre a mesa, leitura em voz alta em português, dicionário e Wikipédia num segundo livro 3D, notas, links e QR codes clicáveis, limpeza de livros escaneados, leitura da direita para a esquerda, uma biblioteca de livros gratuitos, acervo em SQLite, IA opcional e a interface em português.
+
+**Para usar:** `node servidor.mjs` (ou `iniciar.cmd` no Windows) e abra http://localhost:8795. Precisa do Node 22 ou mais novo. O português está em Settings → Language.
+
+**Licença:** o repositório original ainda não tem uma, então o código dele continua sendo de quem o escreveu.

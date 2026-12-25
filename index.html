@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Folio</title>
-<meta name="description" content="A personal library for PDF, EPUB and text: a 3D bookshelf and reader with highlighter, pen and pencil, fully offline.">
+<meta name="description" content="A 3D bookshelf and reader for PDF, EPUB and text, with reading aloud, highlighter, notes and a map of the book.">
 <meta name="theme-color" content="#e6e3db">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -31,6 +31,7 @@
   <button type="button" id="bar-name" hidden></button>
   <div class="cap">
     <button type="button" class="ib r" id="rb-bookmark" data-i="flag" data-n="Bookmark" aria-pressed="false"></button>
+    <button type="button" class="ib r" id="rb-cartela" data-i="cartela" data-n="Sheet of markers" aria-pressed="false"></button>
     <button type="button" class="ib" id="type-btn" data-i="type" data-n="Type" aria-pressed="false" hidden></button>
     <button type="button" class="ib" id="details-btn" data-i="info" data-n="About this book"></button>
     <button type="button" class="ib" id="light-btn" data-n="Light and room" aria-haspopup="true" aria-expanded="false"><span data-i="lamp"></span><span id="light-time"></span></button>
@@ -38,6 +39,20 @@
     <button type="button" class="ib" id="settings-btn" data-i="settings" data-n="Settings"></button>
   </div>
 </header>
+
+<!-- the library of free books (js/biblioteca.js draws it, js/ui-gratis.js) -->
+<div id="bib" hidden>
+  <div id="bib-topo">
+    <button type="button" class="ib" id="bib-voltar" data-i="left" data-n="Back to your shelf"></button>
+    <select class="ib" id="bib-lingua" aria-label="Language of the books"><option value="pt">PT</option><option value="en">EN</option><option value="">∗</option></select>
+  </div>
+  <form id="bib-busca" role="search"><input type="search" id="f-free" aria-label="Title or author" placeholder="Title or author" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><span class="n" aria-live="polite"></span><button type="button" id="bib-limpa" data-i="close" data-n="Clear the search"></button></form>
+  <p id="bib-nome" aria-live="polite"></p>
+  <p id="bib-aviso" aria-live="polite" hidden></p>
+  <section id="bib-ficha" hidden></section>
+  <nav id="bib-temas" aria-label="Themes"></nav>
+</div>
+<div id="bib-veu"></div>
 
 <div id="finder" role="group" aria-label="What was found" hidden>
   <button type="button" class="ib" id="find-prev" data-i="left" data-n="The one before"></button>
@@ -68,14 +83,32 @@
   <div class="tray-more">
     <button type="button" class="ib" id="rb-undo" data-i="undo" data-n="Undo" disabled></button>
     <button type="button" class="ib" id="rb-redo" data-i="redo" data-n="Redo" hidden></button>
+    <button type="button" class="ib" id="rb-voz" data-i="ouvir" data-n="Listen" aria-pressed="false"></button>
+    <button type="button" class="ib" id="rb-ia" data-i="ia" data-n="Talk about the book"></button>
     <button type="button" class="ib" id="rb-mag" data-i="glass" data-n="Reading glass" aria-pressed="false"></button>
   </div>
 </nav>
+<div id="voz" role="group" aria-label="Reading aloud" hidden>
+  <button type="button" class="ib mais" id="voz-ant" data-i="antes" data-n="Previous sentence"></button>
+  <button type="button" class="ib" id="voz-play"></button>
+  <button type="button" class="ib mais" id="voz-prox" data-i="depois" data-n="Next sentence"></button>
+  <button type="button" class="btn" id="voz-volta" hidden>Back to the reading</button>
+  <button type="button" class="ib mais" id="voz-op" aria-haspopup="true" aria-expanded="false"></button>
+  <button type="button" class="ib mais" id="voz-fim" data-i="close" data-n="End the reading"></button>
+</div>
+<div class="pop" id="voz-pop" aria-label="Voice and speed" hidden></div>
+<div class="pop" id="nota" role="dialog" aria-label="Note" hidden>
+  <q id="nota-trecho"></q>
+  <textarea id="nota-texto" rows="3" placeholder="Write your note" aria-label="Your note"></textarea>
+  <div class="line"><button type="button" class="ib" id="nota-tirar" data-i="trash" data-n="Delete the note"></button><button type="button" class="btn main" id="nota-ok">Done</button></div>
+</div>
+<div class="pop" id="qr-pop" role="dialog" aria-label="QR code" hidden></div>
 <button type="button" id="tray-mini" aria-label="Tools"></button>
 
 <div class="pop menu" id="add-menu" role="menu" hidden>
   <button type="button" role="menuitem" id="add-files"><span data-i="file"></span>Files</button>
   <button type="button" role="menuitem" id="add-folder-btn"><span data-i="folder"></span>A folder, as a shelf</button>
+  <button type="button" role="menuitem" id="add-free"><span data-i="gratis"></span>Free books</button>
 </div>
 
 <div class="pop" id="arrange-pop" aria-label="Arrange the shelf" hidden>
@@ -103,6 +136,10 @@
 </div>
 
 <div class="pop" id="picked" role="group" aria-label="These words" hidden>
+  <button type="button" class="ib" data-act="ouvir" data-i="ouvir" data-n="Listen from here"></button>
+  <button type="button" class="ib" data-act="anotar" data-i="nota" data-n="Add a note"></button>
+  <button type="button" class="ib" data-act="dic" data-i="dic" data-n="Dictionary"></button>
+  <button type="button" class="ib" data-act="explicar" data-i="ia" data-n="Explain and talk"></button>
   <button type="button" class="ib" data-act="copy" data-i="copy" data-n="Copy"></button>
   <button type="button" class="ib" data-mark="yellow"><i class="dot"></i></button>
   <button type="button" class="ib" data-mark="pink"><i class="dot"></i></button>
@@ -117,6 +154,8 @@
 </aside>
 
 <button type="button" id="flag-tip" hidden></button>
+<button type="button" id="outra" hidden></button>
+<button type="button" id="leva" hidden>Take it to my shelf</button>
 <div id="toast" role="status" aria-live="polite"><span></span><i></i></div>
 <div id="drop" hidden><span data-i="plus"></span></div>
 <input type="file" id="file-input" accept="application/pdf,.pdf,application/epub+zip,.epub,text/plain,.txt,.md" multiple hidden>

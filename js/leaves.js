@@ -45,6 +45,7 @@ export const startOf = (meta) => (meta.rtl ? leavesOf(meta.pages, fromOf(meta)) 
 
 /** What `from` should be, by the cover it has. */
 export function fromFor(meta) {
+  if (meta.rtl) return 1; // (its first page is the last of the list: all are inside)
   if (!meta.look || meta.look.coverMode !== 'image' || !(meta.pages > 1)) return 1;
   return Math.min(meta.pages, meta.cut || 3); // (as pages have always faced each other, until more is known)
 }
@@ -67,6 +68,7 @@ export function relay(meta, to) {
   } else if (meta.spread) meta.spread = moved(meta.spread, from, to);
   if (meta.bookmarks) meta.bookmarks = [...new Set(meta.bookmarks.map((s) => moved(s, from, to)))].sort((a, b) => a - b);
   if (meta.flagNames) meta.flagNames = Object.fromEntries(Object.entries(meta.flagNames).map(([s, name]) => [moved(+s, from, to), name]));
+  if (meta.flagLooks) meta.flagLooks = Object.fromEntries(Object.entries(meta.flagLooks).map(([s, look]) => [moved(+s, from, to), look]));
   if ((to - from) % 2) delete meta.inner; // (the other side of every page is at the spine now: to be measured again)
   if (to === 1) delete meta.from;
   else meta.from = to;

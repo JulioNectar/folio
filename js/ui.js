@@ -2,6 +2,7 @@
 // panel with every book, one book, a shelf or the settings (ui-panel.js), an open book's search, contents and notes
 // (ui-book.js), how a book made from a text is set (ui-type.js). Its pictures: ui-pictures.js.
 
+import { tr } from './i18n.js';
 import { ICON, setIcon, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { pageOf } from './leaves.js';
@@ -12,9 +13,17 @@ import { InkUI } from './ui-ink.js';
 import { PanelUI } from './ui-panel.js';
 import { BookUI } from './ui-book.js';
 import { TypeUI } from './ui-type.js';
+import { VozUI } from './ui-voz.js';
+import { DicUI } from './ui-dic.js';
+import { GratisUI } from './ui-gratis.js';
+import { IaUI } from './ui-ia.js';
+import { CartelaUI } from './ui-cartela.js';
+import { CORES } from './adesivos.js';
+import { flagsOf } from './markers.js';
+import { papelDosMenus } from './papelui.js';
 
 // what opens from a button, and that button
-const POPS = { 'add-menu': 'add-btn', 'arrange-pop': 'sort-btn', 'light-pop': 'light-btn', goto: 'rb-pages', 'ink-pop': null };
+const POPS = { 'add-menu': 'add-btn', 'arrange-pop': 'sort-btn', 'light-pop': 'light-btn', goto: 'rb-pages', 'ink-pop': null, 'voz-pop': 'voz-op' };
 
 export class UI {
   constructor(app) {
@@ -24,13 +33,20 @@ export class UI {
     this.panelBody = $('panel-body');
     this.panelMode = null;
     this.popped = null; // the popover that is open: { id, by }
+    this.rato = matchMedia('(hover: hover) and (pointer: fine)').matches; // reads with a mouse (or with a finger)
     for (const el of document.querySelectorAll('[data-i]')) setIcon(el, el.dataset.i, el.dataset.n);
+    papelDosMenus();
     this.bind();
     this.initShelf();
     this.initRoom();
     this.initInk();
     this.initPanel();
     this.initBook();
+    this.initVoz();
+    this.initIa();
+    this.initDic();
+    this.initGratis();
+    this.initCartela();
   }
 
   bind() {
@@ -40,6 +56,7 @@ export class UI {
     on('rb-prev', () => r().prev());
     on('rb-next', () => r().next());
     on('rb-bookmark', () => r().toggleBookmark());
+    on('rb-cartela', () => this.alternarCartela());
     on('rb-back', () => r().returnToFinger());
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
@@ -50,6 +67,7 @@ export class UI {
       else this.openShelfPanel(this.app.shelf.rows[this.app.shelf.r]);
     });
     on('flag-tip', () => this.flagTipGo && this.flagTipGo());
+    on('outra', () => r().outraPagina());
 
     // to a page: slide, or type its number
     const range = $('goto-range');
@@ -86,6 +104,9 @@ export class UI {
     typing(num, go);
     range.addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
 
+    document.documentElement.addEventListener('pointerleave', () => {
+      if (this.rato && this.reading) this.chromeT = (clearTimeout(this.chromeT), setTimeout(() => this.restChrome(), 900));
+    });
     // the bars stay while the mouse is on them, or a finger holds a button
     for (const el of [$('bar'), $('tray')]) {
       el.addEventListener('pointerdown', () => this.reading && this.pokeChrome());
@@ -151,6 +172,8 @@ export class UI {
   /** Esc: close the last thing opened. True if there was one. */
   escape() {
     if (this.closePopovers()) return true;
+    if (this.fecharDicionario()) return true;
+    if (this.fecharCartela()) return true;
     if (!this.panelMode) return false;
     this.closePanel();
     return true;
@@ -170,8 +193,8 @@ export class UI {
     $('bar-name').hidden = !name;
     this.syncFinder();
     $('type-btn').hidden = !(m && m.text);
-    nameIt($('now-btn'), this.reading ? 'Contents and notes' : 'All books');
-    nameIt($('find-btn'), this.reading ? 'Search in this book' : 'Search your books');
+    nameIt($('now-btn'), this.reading ? tr('Contents and notes') : tr('All books'));
+    nameIt($('find-btn'), this.reading ? tr('Search in this book') : tr('Search your books'));
   }
 
   setCount(n) {
@@ -192,14 +215,71 @@ export class UI {
     this.body.dataset.mode = on ? 'reading' : 'shelf';
     if (!on) delete this.body.dataset.tool;
     this.closePopovers();
+    this.visitando(on);
     $('tray').hidden = !on;
     this.syncName();
-    this.pokeChrome();
+    if (on && this.rato) this.setChrome(false);
+    else this.pokeChrome();
   }
 
   setChrome(shown) {
-    if (shown) delete this.body.dataset.chrome;
-    else this.body.dataset.chrome = 'hidden';
+    this.lado('cima', shown);
+    this.lado('baixo', shown);
+  }
+
+  /** What lies on the table at the head of the book ('cima') or at its foot ('baixo'): there, or away (mesa.js). */
+  lado(qual, on) {
+    const { dataset: d } = this.body;
+    if (on === (d[qual] !== undefined)) return;
+    if (on) d[qual] = '';
+    else delete d[qual];
+    if (d.cima !== undefined || d.baixo !== undefined) delete d.chrome;
+    else d.chrome = 'hidden';
+  }
+
+  /** Com o mouse só aparecem se ele for à beira da tela: uma tecla ou uma página virada não as chamam. */
+  beira(e) {
+    if (e.pointerType) this.rato = e.pointerType === 'mouse';
+    this.teclado = false;
+    if (!this.rato || !this.reading || e.buttons) return;
+    const H = this.app.height;
+    const y = e.clientY;
+    const perto = this.app.reader.zoomed;
+    for (const [qual, id] of [['cima', 'bar'], ['baixo', 'tray']]) {
+      const T = (this.beiraT ||= {});
+      const r = $(id).getBoundingClientRect();
+      const la = this.body.dataset[qual] !== undefined;
+      const d = qual === 'cima' ? y : H - y; // da beira
+      const quer = la ? d < (qual === 'cima' ? r.bottom : H - r.top) + 34 : d < (perto ? 14 : 30);
+      if (quer === la) {
+        clearTimeout(T[qual]);
+        T[qual] = 0;
+      } else if (!T[qual])
+        T[qual] = setTimeout(
+          () => {
+            T[qual] = 0;
+            if (!this.reading) return;
+            if (quer) clearTimeout(this.chromeT);
+            if (quer || !this.presa(qual)) this.lado(qual, quer);
+          },
+          quer ? (perto ? 220 : 90) : 280,
+        );
+    }
+  }
+
+  /** Something keeps it there: a popover of its own, or the keyboard. */
+  presa(qual) {
+    const el = $(qual === 'cima' ? 'bar' : 'tray');
+    const by = this.popped && $(this.popped.by);
+    return !!((by && el.contains(by)) || (this.teclado && el.querySelector(':focus-visible')));
+  }
+
+  /** O teclado anda pelos botões: estão todas lá enquanto ele andar. */
+  mostrarTudo() {
+    this.teclado = true;
+    this.setChrome(true);
+    clearTimeout(this.chromeT);
+    this.chromeT = setTimeout(() => this.restChrome(), 3200);
   }
 
   get chromeHidden() {
@@ -208,6 +288,10 @@ export class UI {
 
   /** Show the bars, and let them fade after `ms` of quiet. */
   pokeChrome(ms = 3200) {
+    if (this.rato && this.reading) {
+      if (!this.chromeHidden) this.chromeT = (clearTimeout(this.chromeT), setTimeout(() => this.restChrome(), ms));
+      return;
+    }
     this.setChrome(true);
     clearTimeout(this.chromeT);
     if (this.reading) this.chromeT = setTimeout(() => this.restChrome(), ms);
@@ -231,6 +315,7 @@ export class UI {
 
   chromeHeld() {
     const r = this.app.reader;
+    if (this.rato && r && r.phase === 'reading') return !!(this.chromeHover || this.presa('cima') || this.presa('baixo'));
     return !!(this.panelMode || this.chromeHover || this.popped || !r || !r.isOpen || r.phase !== 'reading');
   }
 
@@ -249,6 +334,7 @@ export class UI {
     $('rb-right').textContent = left && right ? name(right) : '';
     $('rb-pages').querySelector('i').hidden = !(left && right);
     $('rb-bookmark').setAttribute('aria-pressed', String(s.bookmarked));
+    if (this.cartelaAberta) this.syncCartela();
     $('rb-prev').disabled = !s.canPrev;
     $('rb-next').disabled = !s.canNext;
     $('rb-undo').disabled = !s.undo;
@@ -265,7 +351,7 @@ export class UI {
     b.hidden = page == null;
     if (page == null) return;
     b.innerHTML = `${ICON.open}<span>${page}</span>`;
-    nameIt(b, `Back to page ${page}, where you were reading`);
+    nameIt(b, tr('Back to page {0}, where you were reading', page));
   }
 
   setMagnifier(on) {
@@ -292,16 +378,31 @@ export class UI {
     fill($('goto-range'));
     $('goto-of').textContent = `/ ${name(this.app.reader.meta.rtl ? s.first : s.pages)}`;
     if (document.activeElement !== $('goto-own')) $('goto-own').value = /^\(/.test(name(at)) ? '' : name(at);
-    const flags = (this.app.reader.meta && this.app.reader.meta.bookmarks) || [];
+    const flags = this.app.reader.meta ? flagsOf(this.app.reader.meta) : [];
     const { from } = this.app.reader.d;
-    $('goto-flags').innerHTML = flags.map((k) => `<i style="left:${((100 * (pageOf(from, s.pages, k) - s.first)) / Math.max(1, s.pages - s.first)).toFixed(2)}%"></i>`).join('');
+    $('goto-flags').innerHTML = flags.map((f) => `<i style="left:${((100 * (pageOf(from, s.pages, f.spread) - s.first)) / Math.max(1, s.pages - s.first)).toFixed(2)}%;background:${CORES[f.cor].hex}"></i>`).join('');
+  }
+
+  /** Zoomed in: the button to the page beside this one, at the side it lies on (null: none). */
+  mostraOutra(lado) {
+    const r = this.app.reader;
+    const n = lado == null ? null : r.spreadPages()[lado ? 'right' : 'left'];
+    const nome = n ? r.pageName(n) : null;
+    if (this._outra === `${lado}|${nome}`) return;
+    this._outra = `${lado}|${nome}`;
+    const b = $('outra');
+    b.hidden = n == null;
+    if (n == null) return;
+    b.dataset.lado = lado ? 'dir' : 'esq';
+    b.innerHTML = lado ? `<span>${esc(nome)}</span>${ICON.right}` : `${ICON.left}<span>${esc(nome)}</span>`;
+    nameIt(b, tr('To the page beside it, {0}', nome));
   }
 
   // ------------------------------------------------------------------ a raised flag's label
   showFlagTip(flag, go) {
     const t = $('flag-tip');
     t.innerHTML = `${flag.name ? `${esc(flag.name)}<span class="n">${esc(flag.label)}</span>` : esc(flag.label)}${ICON.right}`;
-    nameIt(t, `Go to page ${flag.label}`);
+    nameIt(t, tr('Go to page {0}', flag.label));
     this.flagTipGo = go;
     t.hidden = false;
     t.classList.remove('on');
@@ -347,7 +448,7 @@ export class UI {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
-    b.textContent = 'Save';
+    b.textContent = tr('Save');
     t.append(b);
     t.classList.add('offer');
     return new Promise((done) => {
@@ -363,11 +464,11 @@ export class UI {
   }
 
   nudge(which) {
-    this.toast(which === 'end' ? 'The end' : 'Front cover', 1400);
+    this.toast(which === 'end' ? tr('The end') : tr('Front cover'), 1400);
   }
 }
 
-for (const part of [ShelfUI, RoomUI, InkUI, PanelUI, BookUI, TypeUI]) {
+for (const part of [ShelfUI, RoomUI, InkUI, PanelUI, BookUI, TypeUI, VozUI, IaUI, DicUI, CartelaUI, GratisUI]) {
   const props = Object.getOwnPropertyDescriptors(part.prototype);
   delete props.constructor;
   Object.defineProperties(UI.prototype, props);

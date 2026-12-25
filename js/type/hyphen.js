@@ -46,7 +46,7 @@ export class Hyphens {
 const NONE = [];
 
 // how much of a word must stand on either side
-const LEAST = { en: [2, 3], 'en-gb': [2, 3], de: [2, 2], 'de-1901': [2, 2], la: [2, 2], fr: [2, 3], it: [2, 2], grc: [2, 2], el: [2, 2], es: [2, 2] };
+const LEAST = { en: [2, 3], 'en-gb': [2, 3], de: [2, 2], 'de-1901': [2, 2], la: [2, 2], fr: [2, 3], it: [2, 2], grc: [2, 2], el: [2, 2], es: [2, 2], pt: [2, 2] };
 
 /** The patterns for a language ('en', 'de', 'grc' …), or null. `read(name)` gives the file's text. */
 export function hyphensFor(lang, read) {
