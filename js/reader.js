@@ -230,6 +230,11 @@ export class Reader {
         if (this.meta.size / d.pages > 24e3) this.moreHands(); // (pictures of pages, then)
         // your place first, then the pages seen while opening
         this.prefetchSpread(this.sTarget, 0);
+        if (this.phase === 'opening' && this.s !== this.sTarget) {
+          // (opened further in, it falls open a few leaves short of the place and riffles there: those show too)
+          const l = 2 * this.s + d.from - 1;
+          for (const n of [l + 1, l]) this.requestPage(n, 1);
+        }
         this.requestPage(d.from + 1, 1);
         this.requestPage(d.from, 1);
         this.requestPage(d.from - 1, 1);
