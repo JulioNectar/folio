@@ -63,8 +63,12 @@ export class Gestures {
     for (const leaf of this.leafOf.values()) if (leaf.resting) meshes.push(leaf.mesh);
     const hit = this.raycaster.intersectObjects(meshes, false)[0];
     if (!hit) return null;
-    const leaf = hit.object.userData.leaf;
-    const front = leaf.side === 0;
+    let leaf = hit.object.userData.leaf;
+    // (a page whose edge the mouse has just raised isn't at rest, and the ray finds the one under it, which lies in the
+    // same place: what is seen there is the raised one)
+    const up = this.lifted && this.leafOf.get(this.lifted.k);
+    if (up && !up.resting && leaf.side === (this.lifted.dir > 0 ? 0 : 1) && (leaf.side ? hit.uv.x > 0.2 : hit.uv.x < 0.8)) leaf = up;
+    const front = hit.object.userData.leaf.side === 0;
     const page = this.sidesOf(leaf.k)[front ? 0 : 1];
     if (!page) return null;
     return { leaf, page, front, u: front ? hit.uv.x : 1 - hit.uv.x, v: 1 - hit.uv.y, uvx: hit.uv.x, uvy: hit.uv.y };
