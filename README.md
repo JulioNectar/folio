@@ -43,6 +43,15 @@ node servidor.mjs
 
 Then open http://localhost:8795. It needs Node 22 or newer and installs nothing. Folio also runs as plain files on any static server, without the library on disk, the dictionary, the AI and the free books. See [SERVER.md](SERVER.md) for what is kept where and what leaves your computer.
 
+## As a desktop program
+`desktop/` turns the same files into a program for Windows and Mac, with a window of its own, on top of [Electron](https://www.electronjs.org):
+
+```
+node desktop/montar.mjs <electron-…-win32-x64.zip or electron-…-darwin-arm64.zip> <output folder>
+```
+
+Without internet, everything that is not a lookup works: your books, notes, markers, reading aloud, search and scan clean-up. The dictionary (words already looked up aside), Wikipedia, the AI and the free books need a connection. The library is kept in the user's own data folder, and uninstalling leaves it there.
+
 ## Good to know
 - Tested in Chromium, on a desktop and in a phone-sized window. Not on real phones, nor in Safari or Firefox.
 - The AI has been tested against a simulated service only.
