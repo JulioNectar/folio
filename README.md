@@ -9,6 +9,13 @@ A fork of **[proclus381/folio](https://github.com/proclus381/folio)**, the PDF a
 ![Tools lying on the table](docs/desk.jpg)
 ![The room of free books](docs/library.jpg)
 
+## Download
+**[Windows and Mac programs](https://github.com/JulioNectar/folio/releases/latest)**. Nothing else to install, and they work without internet.
+
+They are not signed by Microsoft or Apple, so the first time:
+- **Windows:** if SmartScreen appears, choose *More info*, then *Run anyway*. A firewall that asks about new programs has to let Folio out for the dictionary, Wikipedia, the AI and the free books.
+- **Mac (Apple chip):** drag Folio to Applications and open it. When macOS refuses, go to *System Settings → Privacy & Security* and choose *Open Anyway*.
+
 ## What this fork adds
 
 **The book as an object**
@@ -69,6 +76,8 @@ Um fork do **[Folio, de proclus381](https://github.com/proclus381/folio)**, o le
 
 **O que este fork acrescenta:** rasgos e queimaduras, marcadores de papel, ferramentas e menus como objetos sobre a mesa, leitura em voz alta em português, dicionário e Wikipédia num segundo livro 3D, notas, links e QR codes clicáveis, limpeza de livros escaneados, leitura da direita para a esquerda, uma biblioteca de livros gratuitos, acervo em SQLite, IA opcional e a interface em português.
 
-**Para usar:** `node servidor.mjs` (ou `iniciar.cmd` no Windows) e abra http://localhost:8795. Precisa do Node 22 ou mais novo. O português está em Settings → Language.
+**Para baixar:** [programas para Windows e Mac](https://github.com/JulioNectar/folio/releases/latest). Como não têm assinatura da Microsoft nem da Apple, o sistema avisa na primeira vez: no Windows, *Mais informações → Executar assim mesmo*; no Mac, *Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim*.
+
+**Para rodar o código:** `node servidor.mjs` (ou `iniciar.cmd` no Windows) e abra http://localhost:8795. Precisa do Node 22 ou mais novo. O português está em Settings → Language.
 
 **Licença:** o repositório original ainda não tem uma, então o código dele continua sendo de quem o escreveu.
