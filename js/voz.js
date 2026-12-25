@@ -152,7 +152,7 @@ export class Frases {
         const t = l.t.trim();
         const prox = ls[i + 1];
         const curta = t.length < 0.72 * cheia;
-        if (prox && curta && (FIM.test(t) || (!/[,;:\-–—\u00ad]$/.test(t) && /^[^\p{L}\p{N}]*[\p{Lu}\p{N}]/u.test(prox.t)))) cortes.add(txt.length);
+        if (prox && curta && (FIM.test(t) || (!/[,;\-–—\u00ad]$/.test(t) && /^[^\p{L}\p{N}]*[\p{Lu}\p{N}]/u.test(prox.t)))) cortes.add(txt.length);
         if (so && FIM.test(t) && achaFim(txt, txt.length)) return;
       }
     };
