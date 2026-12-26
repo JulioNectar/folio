@@ -68,7 +68,7 @@ Without internet, everything that is not a lookup works: your books, notes, mark
 - Comments and some names in the new files are in Portuguese.
 
 ## Licence
-The original repository has no licence yet ([issue #5](https://github.com/proclus381/folio/issues/5)), so its code remains its author's, and this fork cannot grant rights to it. Other people's work included here is credited in [SERVER.md](SERVER.md), `voz/NOTICE` and the licence files in `assets/`.
+Folio is free software under the [GNU General Public License, version 3](LICENSE), and so is this fork. [COPYRIGHT](COPYRIGHT) says whose each part is and which parts keep their own licences; the services and voices added here are also credited in [SERVER.md](SERVER.md) and `voz/NOTICE`.
 
 ---
 
@@ -76,10 +76,10 @@ The original repository has no licence yet ([issue #5](https://github.com/proclu
 
 Um fork do **[Folio, de proclus381](https://github.com/proclus381/folio)**, o leitor de PDF e EPUB que mostra os livros em 3D. O leitor, o papel, a luz e a virada das páginas são obra de quem o criou.
 
-**O que este fork acrescenta:** rasgos e queimaduras, marcadores de papel, ferramentas e menus como objetos sobre a mesa, leitura em voz alta em português, dicionário e Wikipédia num segundo livro 3D, notas, links e QR codes clicáveis, limpeza de livros escaneados, leitura da direita para a esquerda, uma biblioteca de livros gratuitos, acervo em SQLite, IA opcional e a interface em português.
+**O que este fork acrescenta:** rasgos e queimaduras, marcadores de papel, ferramentas e menus como objetos sobre a mesa, leitura em voz alta em português e em inglês, dicionário e Wikipédia num segundo livro 3D, notas, links e QR codes clicáveis, limpeza de livros escaneados, leitura da direita para a esquerda, uma biblioteca de livros gratuitos, acervo em SQLite, IA opcional e a interface em português.
 
 **Para baixar:** [programas para Windows e Mac](https://github.com/JulioNectar/folio/releases/latest). Como não têm assinatura da Microsoft nem da Apple, o sistema avisa na primeira vez: no Windows, *Mais informações → Executar assim mesmo*; no Mac, *Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim*.
 
 **Para rodar o código:** `node servidor.mjs` (ou `iniciar.cmd` no Windows) e abra http://localhost:8795. Precisa do Node 22 ou mais novo. O português está em Settings → Language.
 
-**Licença:** o repositório original ainda não tem uma, então o código dele continua sendo de quem o escreveu.
+**Licença:** GPL versão 3, a mesma do Folio original ([LICENSE](LICENSE)).

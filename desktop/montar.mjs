@@ -11,7 +11,7 @@ const [zip, saida] = process.argv.slice(2).map((p) => resolve(p));
 if (!zip || !saida) throw new Error('uso: node desktop/montar.mjs <electron.zip> <saída>');
 const mac = /darwin/.test(basename(zip));
 const VERSAO = JSON.parse(readFileSync(join(RAIZ, 'desktop', 'versao.json'), 'utf8')).versao;
-const VAI = ['index.html', 'manifest.webmanifest', 'sw.js', 'servidor.mjs', 'css', 'js', 'fonts', 'icons', 'assets', 'vendor', 'voz', 'servidor', 'README.md', 'SERVER.md'];
+const VAI = ['index.html', 'manifest.webmanifest', 'sw.js', 'servidor.mjs', 'css', 'js', 'fonts', 'icons', 'assets', 'vendor', 'voz', 'servidor', 'README.md', 'SERVER.md', 'LICENSE', 'COPYRIGHT'];
 
 const base = join(saida, mac ? 'mac' : 'Folio');
 if (existsSync(base)) throw new Error(`${base} já existe: apague ou escolha outra saída`);
