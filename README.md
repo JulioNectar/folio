@@ -10,7 +10,7 @@ A fork of **[proclus381/folio](https://github.com/proclus381/folio)**, the PDF a
 ![The room of free books](docs/library.jpg)
 
 ## Download
-**[Windows and Mac programs](https://github.com/JulioNectar/folio/releases/latest)**. Nothing else to install, and they work without internet.
+**[Windows and Mac programs](https://github.com/JulioNectar/folio/releases/latest)**. Nothing else to install, and they work without internet. The reading voices are not in the download: each one (about 24 MB) comes the first time it reads, and stays.
 
 They are not signed by Microsoft or Apple, so the first time:
 - **Windows:** if SmartScreen appears, choose *More info*, then *Run anyway*. A firewall that asks about new programs has to let Folio out for the dictionary, Wikipedia, the AI and the free books.
@@ -60,7 +60,7 @@ Then open http://localhost:8795. It needs Node 22 or newer and installs nothing.
 node desktop/montar.mjs <electron-…-win32-x64.zip or electron-…-darwin-arm64.zip> <output folder>
 ```
 
-Without internet, everything that is not a lookup works: your books, notes, markers, reading aloud, search and scan clean-up. The dictionary (words already looked up aside), Wikipedia, the AI and the free books need a connection. The library is kept in the user's own data folder, and uninstalling leaves it there.
+Without internet, everything that is not a lookup works: your books, notes, markers, reading aloud (once the voice has been downloaded), search and scan clean-up. The dictionary (words already looked up aside), Wikipedia, the AI and the free books need a connection. The library is kept in the user's own data folder, and uninstalling leaves it there.
 
 ## Good to know
 - Tested in Chromium, on a desktop and in a phone-sized window. Not on real phones, nor in Safari or Firefox.
@@ -78,7 +78,7 @@ Um fork do **[Folio, de proclus381](https://github.com/proclus381/folio)**, o le
 
 **O que este fork acrescenta:** rasgos e queimaduras, marcadores de papel, ferramentas e menus como objetos sobre a mesa, leitura em voz alta em português e em inglês, dicionário e Wikipédia num segundo livro 3D, notas, links e QR codes clicáveis, limpeza de livros escaneados, leitura da direita para a esquerda, uma biblioteca de livros gratuitos, acervo em SQLite, IA opcional e a interface em português.
 
-**Para baixar:** [programas para Windows e Mac](https://github.com/JulioNectar/folio/releases/latest). Como não têm assinatura da Microsoft nem da Apple, o sistema avisa na primeira vez: no Windows, *Mais informações → Executar assim mesmo*; no Mac, *Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim*.
+**Para baixar:** [programas para Windows e Mac](https://github.com/JulioNectar/folio/releases/latest). As vozes não vêm no instalador: cada uma (uns 24 MB) é baixada na primeira vez que lê, e fica guardada. Como não têm assinatura da Microsoft nem da Apple, o sistema avisa na primeira vez: no Windows, *Mais informações → Executar assim mesmo*; no Mac, *Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim*.
 
 **Para rodar o código:** `node servidor.mjs` (ou `iniciar.cmd` no Windows) e abra http://localhost:8795. Precisa do Node 22 ou mais novo. O português está em Settings → Language.
 

@@ -35,14 +35,18 @@ async function download(url, label) {
 
 async function fetchBytes(url, label) {
   const response = await fetch(url);
+  // (the desktop program comes without the voices: its server fetches each one the first time, servidor/vozes.mjs)
+  if (response.status === 503) throw Object.assign(new Error("the voice could not be downloaded"), { away: true });
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const coming = Number(response.headers.get("x-folio-baixando")) || 0;
+  if (coming) postMessage({ type: "coming", bytes: coming });
   const total = Number(response.headers.get("content-length")) || 0;
   if (!response.body || !total) return new Uint8Array(await response.arrayBuffer());
   const reader = response.body.getReader();
   const chunks = [];
   let received = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch((error) => { throw coming ? Object.assign(error, { away: true }) : error; });
     if (done) break;
     chunks.push(value);
     received += value.length;
@@ -200,6 +204,6 @@ onmessage = async ({ data }) => {
       await speak(data);
     }
   } catch (error) {
-    postMessage({ type: "error", id: data.id, message: String(error && error.message || error) });
+    postMessage({ type: "error", id: data.id, message: String(error && error.message || error), away: !!(error && error.away) });
   }
 };

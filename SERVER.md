@@ -9,7 +9,7 @@ Folio still runs as plain files. With `servidor.mjs` it also gets a library kept
 - For a backup, stop the server and copy the `dados` folder.
 
 ## What leaves the computer
-- Reading aloud: nothing, the voice runs in the browser.
+- Reading aloud: nothing of the book, the voice runs in the browser. The desktop programs come without the voices: each one (about 22 MB) is downloaded from this repository the first time it reads, checked, and kept in `vozes` in the library's folder.
 - Dictionary: the word, to Portuguese Wiktionary and Dicionário Aberto.
 - Encyclopedia: the word, to Wikipedia.
 - AI: the book's text, to DeepSeek, only when it is used.

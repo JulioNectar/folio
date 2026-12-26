@@ -397,14 +397,18 @@ export class Voz {
           this.dizendo = data.text;
           this.feito = data.progress ?? null;
           this.avisar();
+        } else if (data.type === 'coming') {
+          if (!this.avisou) this.app.ui.toast(tr('Downloading this voice, {0} MB. It happens only once', Math.round(data.bytes / 1e6)), 7000);
+          this.avisou = true;
         } else if (data.type === 'ready') {
+          this.avisou = false;
           this.pronta = true;
           this.dizendo = null;
           ok();
           this.avisar();
         } else if (data.type === 'done') this.chegou(data);
         else if (data.type === 'error') {
-          if (data.id == null) erro(new Error(data.message));
+          if (data.id == null) erro(Object.assign(new Error(data.message), { longe: data.away }));
           else this.chegou({ id: data.id, audio: null });
         }
       };
@@ -414,7 +418,8 @@ export class Voz {
       console.error('voz', e);
       this.carga = null;
       this.dizendo = null;
-      this.app.ui.toast(tr('Could not load the voice: ') + e.message, 6000);
+      this.avisou = false;
+      this.app.ui.toast(e.longe ? tr('This voice has to be downloaded once. Connect to the internet and try again') : tr('Could not load the voice: ') + e.message, 7000);
       this.fechar();
       throw e;
     }));

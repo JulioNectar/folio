@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { Banco } from './servidor/banco.mjs';
 import { rotasGratuitas } from './servidor/gratuitos.mjs';
 import { rotasDaIA } from './servidor/ia.mjs';
+import { DE_FORA, vozes } from './servidor/vozes.mjs';
 
 const RAIZ = dirname(fileURLToPath(import.meta.url));
 try {
@@ -22,6 +23,7 @@ const PASTA = process.env.PASTA || join(RAIZ, 'dados');
 const banco = new Banco(PASTA);
 const ia = rotasDaIA(banco, PASTA);
 const gratuitos = rotasGratuitas(PASTA);
+const voz = vozes(PASTA);
 
 const TIPO = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -133,7 +135,8 @@ const servidor = createServer(async (req, res) => {
     }
     const pede = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
     const rel = normalize(pede).split(sep).join('/');
-    const c = join(RAIZ, rel);
+    let c = join(RAIZ, rel);
+    if (DE_FORA.includes(rel) && !existsSync(c) && !(c = await voz(rel, req, res, falha))) return; // (foi baixada e mandada)
     if (!PUBLICO.test(rel) || rel.includes('..') || !existsSync(c) || !statSync(c).isFile()) throw falha(404, 'it does not exist');
     return mandar(req, res, c, TIPO[extname(c)] || 'application/octet-stream');
   } catch (e) {

@@ -491,6 +491,8 @@ export const PT = {
   Male: 'Masculina',
   'the voice did not open': 'a voz não abriu',
   'Could not load the voice: ': 'Não foi possível carregar a voz: ',
+  'Downloading this voice, {0} MB. It happens only once': 'Baixando esta voz, {0} MB. É só desta vez',
+  'This voice has to be downloaded once. Connect to the internet and try again': 'Esta voz precisa ser baixada uma vez. Conecte-se à internet e tente de novo',
   'This book is a scan without text: there is nothing to read aloud': 'Este livro é uma digitalização sem texto: não há o que ler em voz alta',
   'Reading paused by the timer': 'Leitura pausada pelo temporizador',
   'End of the book': 'Fim do livro',

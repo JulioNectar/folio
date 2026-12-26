@@ -2,16 +2,22 @@
 //   node desktop/montar.mjs <electron-vX-win32-x64.zip | electron-vX-darwin-arm64.zip> <pasta de saída>
 // No Windows sai uma pasta Folio com o Folio.exe. No Mac (rodar lá: é preciso o codesign), o Folio.app.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DE_FORA } from '../servidor/vozes.mjs';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [zip, saida] = process.argv.slice(2).map((p) => resolve(p));
 if (!zip || !saida) throw new Error('uso: node desktop/montar.mjs <electron.zip> <saída>');
 const mac = /darwin/.test(basename(zip));
 const VERSAO = JSON.parse(readFileSync(join(RAIZ, 'desktop', 'versao.json'), 'utf8')).versao;
 const VAI = ['index.html', 'manifest.webmanifest', 'sw.js', 'servidor.mjs', 'css', 'js', 'fonts', 'icons', 'assets', 'vendor', 'voz', 'servidor', 'README.md', 'SERVER.md', 'LICENSE', 'COPYRIGHT'];
+
+// ficam de fora: as vozes, que o programa baixa quando precisa (servidor/vozes.mjs) …
+const FORA = new Set(DE_FORA.map((f) => join(RAIZ, f)));
+// … os idiomas do navegador de dentro que o Folio não tem, e o compilador do WebGPU, que ele não usa
+const IDIOMAS = /^(?:en-US|pt-BR)\.pak$|^(?:en|pt_BR)\.lproj$/;
 
 const base = join(saida, mac ? 'mac' : 'Folio');
 if (existsSync(base)) throw new Error(`${base} já existe: apague ou escolha outra saída`);
@@ -23,7 +29,12 @@ const recursos = mac ? join(base, 'Electron.app', 'Contents', 'Resources') : joi
 rmSync(join(recursos, 'default_app.asar'), { force: true });
 const dentro = join(recursos, 'app');
 mkdirSync(join(dentro, 'desktop'), { recursive: true });
-for (const f of VAI) cpSync(join(RAIZ, f), join(dentro, f), { recursive: true, preserveTimestamps: true });
+for (const f of VAI) cpSync(join(RAIZ, f), join(dentro, f), { recursive: true, preserveTimestamps: true, filter: (de) => !FORA.has(resolve(de)) });
+for (const f of FORA) if (existsSync(join(dentro, f.slice(RAIZ.length)))) throw new Error(`${f} não devia ir`);
+// (no Mac, tanto no programa quanto no motor: ele escolhe por um e lê do outro)
+const idiomas = mac ? [recursos, join(base, 'Electron.app', 'Contents', 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'Resources')] : [join(base, 'locales')];
+for (const d of idiomas) for (const f of readdirSync(d)) if (f.endsWith(mac ? '.lproj' : '.pak') && !IDIOMAS.test(f)) rmSync(join(d, f), { recursive: true });
+if (!mac) rmSync(join(base, 'dxcompiler.dll'), { force: true });
 cpSync(join(RAIZ, 'desktop', 'main.mjs'), join(dentro, 'desktop', 'main.mjs'));
 writeFileSync(join(dentro, 'package.json'), JSON.stringify({ name: 'folio', productName: 'Folio', version: VERSAO, main: 'desktop/main.mjs' }, null, 2));
 
