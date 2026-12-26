@@ -60,7 +60,7 @@ function serviceWorker() {
     for (const e of readdirSync(join(RAIZ, p), { withFileTypes: true })) e.isDirectory() ? anda(`${p}/${e.name}`) : lista.add(`${p}/${e.name}`);
   };
   anda('js');
-  for (const f of ['voz/worker.js', 'voz/tokens.js']) if (existsSync(join(RAIZ, f))) lista.add(f);
+  for (const f of ['voz/worker.js', 'voz/tokens.js', 'voz/en/voice.js']) if (existsSync(join(RAIZ, f))) lista.add(f);
   const h = createHash('sha1').update(cru);
   for (const f of lista) if (f !== './') h.update(f + readHash(f));
   return cru.replace(/const VERSION = '.*?';/, `const VERSION = '${h.digest('hex').slice(0, 12)}';`).replace(/const FILES = \[.*?\];/s, `const FILES = ${JSON.stringify([...lista])};`);
@@ -86,7 +86,10 @@ function mandar(req, res, caminho, tipo, extra = {}) {
     res.writeHead(206, { ...cab, 'content-length': ate - de + 1, 'content-range': `bytes ${de}-${ate}/${size}` });
   } else res.writeHead(200, { ...cab, 'content-length': size });
   if (req.method === 'HEAD' || !size) return res.end();
-  createReadStream(caminho, { start: de, end: ate }).on('error', () => res.destroy()).pipe(res);
+  // (quem pediu pode desistir no meio: o arquivo tem que ser solto, senão no Windows ninguém mais o troca)
+  const lido = createReadStream(caminho, { start: de, end: ate });
+  lido.on('error', () => res.destroy()).pipe(res);
+  res.on('close', () => lido.destroy());
 }
 
 async function api(req, res, url) {

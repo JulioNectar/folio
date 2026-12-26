@@ -5,6 +5,7 @@ import { analyseCover } from './cover.js';
 
 const GUARDA = 700; // small pictures kept at hand
 const AO_MESMO_TEMPO = 6;
+const STANDARD = /^standard:([^@]+)(?:@(.+))?$/; // (the painting on a Standard Ebook: where its files lie)
 const SEM = 'folio.semcapa'; // the ones known to have none of their own
 
 /** Drawn by the computer? Two hundred by three hundred, a stripe of colour, then white with the title, then two flat colours. */
@@ -108,8 +109,10 @@ export class Capas {
 
   async busca(id) {
     let blob;
+    const [, de, qual] = /^(\w+):(.*)$/.exec(id) || [];
+    if (de && de !== 'archive') return this.sabidas.set(id, null), null; // (none, or one much too large for the wall: `grande`)
     try {
-      blob = await (await pedir(`gratuitos/capa/${id}`)).blob();
+      blob = await (await pedir(`gratuitos/capa/${de ? `arquivo/${encodeURIComponent(qual)}` : id}`)).blob();
     } catch (e) {
       if (e.status !== 404) throw e;
       return this.nenhuma(id);
@@ -138,10 +141,15 @@ export class Capas {
     return null;
   }
 
+  temGrande(id) {
+    return STANDARD.test(id) || (!!this.de(id) && !/:/.test(id));
+  }
+
   /** The large picture, for the book in your hand; null: the small one has to do. */
   async grande(id) {
-    if (!this.de(id)) return null;
-    const blob = await pedir(`gratuitos/capa/${id}/grande`).then((r) => r.blob()).catch(() => null);
+    if (!this.temGrande(id)) return null;
+    const se = STANDARD.exec(id);
+    const blob = await (se ? fetch(`https://raw.githubusercontent.com/standardebooks/${encodeURIComponent(se[1])}/${encodeURIComponent(se[2] || 'master')}/images/cover.jpg`, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => (r.ok ? r : Promise.reject(r))) : pedir(`gratuitos/capa/${id}/grande`)).then((r) => r.blob()).catch(() => null);
     const c = blob && (await tela(blob, 1024).catch(() => null));
     if (c) papel(c.getContext('2d', { willReadFrequently: true }), c.width, c.height, analyseCover(c).edge);
     return c;

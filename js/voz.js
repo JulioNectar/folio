@@ -1,10 +1,12 @@
-// Leitura em voz alta. A voz roda neste aparelho (voz/worker.js: tiny-voca-ptbr, da SemFence); nada do livro sai daqui.
+// Leitura em voz alta, em português ou em inglês, conforme o livro. A voz roda neste aparelho (voz/worker.js: tiny-voca-ptbr,
+// da SemFence, e tiny-voca, de Muhammed Nazeem); nada do livro sai daqui.
 // O texto é partido em frases que atravessam linhas, hífens e páginas; a que está sendo lida fica marcada no papel, a
 // página vira sozinha, e um toque em qualquer frase leva a leitura para lá.
-import { tr } from './i18n.js';
+import { LANG, tr } from './i18n.js';
 import * as store from './store.js';
 
 const ABREV = /(?:^|[\s("“‘—])(?:dr|dra|prof|profa|sr|sra|srta|srs|sras|av|r|tel|obs|etc|ex|exa|exma|exmo|ilmo|v|vs|nº|n|núm|pág|págs|p|pp|cap|caps|art|arts|fig|figs|vol|ed|org|cf|séc|d|dna|st|sto|sta|pe|fr|gen|cel|cap|ten|sgt|jr|a\.c|d\.c|i\.e|e\.g|op|cit|al|[A-ZÀ-Ý])\.$/iu;
+const ABREV_EN = /(?:^|[\s("“‘—])(?:mr|mrs|ms|messrs|mme|mlle|dr|prof|rev|hon|st|mt|capt|col|gen|lt|sgt|maj|gov|sen|rep|jr|sr|esq|vs|v|etc|viz|vol|vols|ch|pp|p|fig|figs|ed|eds|cf|op|cit|al|ca|inc|ltd|co|i\.e|e\.g|a\.m|p\.m|b\.c|a\.d|[A-HJ-Z])\.$/iu;
 const FIM = /[.!?…]["'”’»)\]]*$/u;
 const LONGA = 340; // letras: uma frase maior que isto é lida em pedaços
 
@@ -23,8 +25,17 @@ export class Frases {
     this.mem = new Map();
     this.cab = new Map();
     this.comNotas = true;
+    this.abrev = ABREV;
     this.corre = new Set(); // páginas que trazem no alto o título que corre, miúdo, com o número ao lado
     this.rodape = new Map(); // página → letra em que começam as notas de rodapé (Infinity: não há)
+  }
+
+  /** As abreviaturas são as desta língua. */
+  naLingua(l) {
+    const abrev = l === 'en' ? ABREV_EN : ABREV;
+    if (abrev === this.abrev) return;
+    this.abrev = abrev;
+    this.mem.clear();
   }
 
   linhas(n) {
@@ -153,7 +164,7 @@ export class Frases {
         const prox = ls[i + 1];
         const curta = t.length < 0.72 * cheia;
         if (prox && curta && (FIM.test(t) || (!/[,;\-–—\u00ad]$/.test(t) && /^[^\p{L}\p{N}]*[\p{Lu}\p{N}]/u.test(prox.t)))) cortes.add(txt.length);
-        if (so && FIM.test(t) && achaFim(txt, txt.length)) return;
+        if (so && FIM.test(t) && achaFim(txt, txt.length, this.abrev)) return;
       }
     };
     por(Math.floor(n), mine, false);
@@ -193,7 +204,7 @@ export class Frases {
       if (!fim && /[.!?…]/.test(txt[i])) {
         let j = i + 1;
         while (j < txt.length && /["'”’»)\].!?…]/.test(txt[j])) j++;
-        if (j >= txt.length || (/\s/.test(txt[j]) && achaFim(txt, j))) {
+        if (j >= txt.length || (/\s/.test(txt[j]) && achaFim(txt, j, this.abrev))) {
           i = j - 1;
           fim = true;
         }
@@ -264,11 +275,40 @@ export class Frases {
   }
 }
 /** Depois do ponto antes de j começa mesmo outra frase? */
-function achaFim(txt, j) {
+function achaFim(txt, j, abrev) {
   const antes = txt.slice(Math.max(0, j - 14), j);
-  if (/\.$/.test(antes) && ABREV.test(antes)) return false;
+  if (/\.$/.test(antes) && abrev.test(antes)) return false;
   const c = txt.slice(j).trimStart()[0];
   return c === undefined || !/\p{Ll}/u.test(c); // (“Aqui venta?”, perguntou.: segue a mesma)
+}
+
+// ------------------------------------------------------------------ em que língua
+export const LINGUAS = [
+  { id: 'pt', nome: 'Português' },
+  { id: 'en', nome: 'English' },
+];
+const MIUDAS = {
+  pt: /(?<!\p{L})(?:que|não|nao|uma|um|os|as|com|para|por|mas|ele|ela|seu|sua|foi|era|do|da|dos|das|ao|é|em|se)(?!\p{L})/gu,
+  en: /(?<!\p{L})(?:the|and|of|to|was|that|he|she|with|his|her|for|it|you|not|in|is|had|at|by|my)(?!\p{L})/gu,
+};
+/** O texto das páginas em volta de p (as que já foram lidas). */
+function emVolta(paginas, p) {
+  let t = '';
+  for (let d = 0; d < 40 && t.length < 12000; d++) for (const n of d ? [p + d, p - d] : [p]) t += ` ${(paginas && paginas[n - 1]) || ''}`;
+  return t.toLowerCase();
+}
+/** Letras que nenhuma das vozes conhece: árabe, grego, russo, chinês… */
+function outrasLetras(paginas, p) {
+  const t = emVolta(paginas, p);
+  const todas = (t.match(/\p{L}/gu) || []).length;
+  return todas > 40 && (t.match(/\p{Script=Latin}/gu) || []).length < todas / 2;
+}
+/** Pelas palavras miúdas; com poucas, a língua da interface. */
+export function linguaDe(paginas, p) {
+  const t = emVolta(paginas, p);
+  const [pt, en] = ['pt', 'en'].map((l) => (t.match(MIUDAS[l]) || []).length);
+  if (pt + en < 6) return /^pt/.test(LANG) ? 'pt' : 'en';
+  return en > pt ? 'en' : 'pt';
 }
 
 // ------------------------------------------------------------------ a voz
@@ -317,11 +357,42 @@ export class Voz {
     return this.app.reader;
   }
 
+  // ---------------------------------------------------------------- a língua
+  /** A do livro aberto: a que a pessoa escolheu para ele, ou a que o texto mostra. p: por perto desta página. */
+  naLingua(p) {
+    const { meta, text } = this.reader;
+    const l = meta.falaEm || (this.sabida && this.sabida.livro === meta.id ? this.sabida.l : linguaDe(text.pages, Math.floor(p)));
+    this.sabida = { livro: meta.id, l };
+    if (l !== this.lingua) {
+      if (this.worker) this.worker.terminate();
+      this.worker = this.carga = null;
+      this.pronta = false;
+      this.feito = this.dizendo = null;
+      this.lingua = l;
+    }
+    this.frases.naLingua(l);
+  }
+
+  /** Escolhida para este livro. */
+  mudarLingua(l) {
+    const { meta } = this.reader;
+    if (!this.at || l === this.lingua) return;
+    const { page, a } = this.frases.frase(this.at).segs[0];
+    const nota = this.at.p % 1;
+    meta.falaEm = l;
+    store.putBook(meta).catch((e) => console.warn('voz', e));
+    this.limpar();
+    this.naLingua(page);
+    // (as frases podem ter mudado: a que passa pela mesma letra)
+    this.ir((!nota && this.frases.em(page, a)) || this.at, this.tocando);
+  }
+
   // ---------------------------------------------------------------- o modelo
   carregar() {
     return (this.carga ||= new Promise((ok, erro) => {
       const w = (this.worker = new Worker(new URL('../voz/worker.js', import.meta.url), { type: 'module' }));
       w.onmessage = ({ data }) => {
+        if (w !== this.worker) return;
         if (data.type === 'status') {
           this.dizendo = data.text;
           this.feito = data.progress ?? null;
@@ -338,7 +409,7 @@ export class Voz {
         }
       };
       w.onerror = (e) => erro(new Error(e.message || tr('the voice did not open')));
-      w.postMessage({ type: 'load' });
+      w.postMessage({ type: 'load', lang: this.lingua });
     }).catch((e) => {
       console.error('voz', e);
       this.carga = null;
@@ -371,7 +442,7 @@ export class Voz {
     this.frases.comNotas = this.op.notas;
     this.aberta = true;
     if (r.tool) r.setTool(r.tool);
-    this.carregar().catch(() => {});
+    if (this.lingua && this.sabida.livro === r.meta.id) this.carregar().catch(() => {});
     this.avisar();
     this.esperar(() => {
       if (r.text.empty) {
@@ -379,6 +450,10 @@ export class Voz {
         return this.fechar(), true;
       }
       const aqui = this.visiveis();
+      if (outrasLetras(r.text.pages, aqui[0] || 1)) {
+        this.app.ui.toast(tr('The voice only reads Portuguese and English'), 5000);
+        return this.fechar(), true;
+      }
       const parou = r.meta.voz;
       let at = parou && aqui.includes(parou.page) ? this.frases.em(parou.page, parou.a) : null;
       for (const p of aqui) {
@@ -441,6 +516,12 @@ export class Voz {
   /** Lê a partir desta frase. */
   ir(at, tocar = true) {
     this.limpar();
+    if (!this.lingua || this.sabida.livro !== this.reader.meta.id) {
+      // (com as abreviaturas da outra língua as frases daquela página podem ser outras)
+      const f = at.p % 1 ? null : this.frases.frase(at);
+      this.naLingua(at.p);
+      at = (f && this.frases.em(f.segs[0].page, f.segs[0].a)) || at;
+    }
     this.at = at;
     this.tocando = tocar;
     this.seguir = true;

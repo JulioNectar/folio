@@ -13,9 +13,10 @@ Folio still runs as plain files. With `servidor.mjs` it also gets a library kept
 - Dictionary: the word, to Portuguese Wiktionary and Dicionário Aberto.
 - Encyclopedia: the word, to Wikipedia.
 - AI: the book's text, to DeepSeek, only when it is used.
-- Free books: the index, the covers on the shelves and the books you take, from Project Gutenberg.
+- Free books: the index, the covers on the shelves and the books you take, from Project Gutenberg; the thumbnails of the Internet Archive. The other libraries answer the browser directly.
 
 ## Credits
 - Voice: tiny-voca-ptbr by SemFence / Gustavo Toledo, weights CC BY 4.0, code Apache 2.0 (`voz/NOTICE`).
+- English voice: tiny-voca and its phonemizer dizione by Muhammed Nazeem, Apache 2.0; dictionary from CMUdict (`voz/en`).
 - Dictionary: Wiktionary, CC BY-SA 4.0; Dicionário Aberto (Cândido de Figueiredo, 1913).
 - Encyclopedia: Wikipedia, CC BY-SA 4.0.

@@ -492,7 +492,8 @@ export class UI {
   }
 
   nudge(which) {
-    this.toast(which === 'end' ? tr('The end') : tr('Front cover'), 1400);
+    const { meta } = this.app.reader;
+    this.toast((which === 'end') !== !!(meta && meta.rtl) ? tr('The end') : tr('Front cover'), 1400);
   }
 }
 

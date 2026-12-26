@@ -2,6 +2,7 @@
 // fallback) off the main thread. Messages in: {type: "load"} and {type: "speak", id, text, voice, speed}.
 // Messages out: status, ready, sentence (with its audio, as soon as it is made), done (with the whole clip),
 // error (plain: true when the message is meant for the reader as it is).
+// {type: "load", lang: "en"} opens the English voice instead (en/voice.js): one worker speaks one language.
 // Adapted from the tiny-voca demo by Muhammed Nazeem (Apache-2.0): Pyodide and the Python phonemizer are gone.
 
 import * as ort from "./ort/ort.wasm.min.mjs";
@@ -10,6 +11,8 @@ import * as symbols from "./assets/dizione/symbols.js";
 import { makeTokenizer } from "./tokens.js";
 
 const ORT = new URL("./ort/", import.meta.url).href;   // tudo local: funciona sem internet
+let english = null;    // en/voice.js, when that is the language
+let phones = (sentence) => tokenize(dizione.pieces(sentence));
 let dizione, tokenize, session, config, provider = "wasm";
 const status = (text, progress) => postMessage({ type: "status", text, progress });
 
@@ -21,7 +24,7 @@ async function download(url, label) {
   const key = `${url}?v=${VERSION}`;
   let store = null;
   try {
-    store = await caches.open("voz-ptbr-modelo-" + VERSION);
+    store = await caches.open((english ? "voz-en-modelo-" : "voz-ptbr-modelo-") + VERSION);
     const hit = await store.match(key);
     if (hit) return new Uint8Array(await hit.arrayBuffer());
   } catch (error) { store = null; }
@@ -61,9 +64,16 @@ async function loadPhonemizer() {
   tokenize = makeTokenizer(symbols);
 }
 
+async function loadEnglish() {
+  english = await import("./en/voice.js");
+  const opened = await english.open(await download(english.DATA_FILE, "Loading the dictionary"));
+  config = opened.config;
+  phones = opened.phones;
+}
+
 async function loadModel(wanted) {
-  config = await (await fetch("assets/model.json")).json();
-  const bytes = await download("assets/model.onnx", "Carregando o modelo");
+  config ||= await (await fetch("assets/model.json")).json();
+  const bytes = await download(english ? english.MODEL : "assets/model.onnx", "Carregando o modelo");
   status("Iniciando o modelo");
   ort.env.wasm.wasmPaths = ORT;
   ort.env.wasm.numThreads = 1;
@@ -74,7 +84,7 @@ async function loadModel(wanted) {
       session = await ort.InferenceSession.create(bytes, { executionProviders: [name] });
       // A first run makes the shaders and checks that this browser really runs the whole graph.
       provider = name;
-      await synthesize(tokenize(dizione.pieces("Olá.")), 0, 1);
+      await synthesize(phones(english ? english.HELLO : "Olá."), 0, 1);
       return;
     } catch (error) { lastError = error; session = null; }
   }
@@ -109,7 +119,7 @@ function finished(text) {
 // One utterance holds at most max_tokens phonemes; longer sentences are cut at commas, then by words.
 // A sentence with nothing to pronounce gives no utterance.
 function fit(sentence) {
-  const result = tokenize(dizione.pieces(sentence));
+  const result = phones(sentence);
   if (!result) return [];
   if (result.ids.length <= config.max_tokens - 12) return [result];
   const pieces = sentence.split(/(?<=[,;:—])\s+/);
@@ -146,7 +156,7 @@ const PORTUGUESE_ONLY = "O tiny-voca-ptbr só lê português do Brasil (pt-BR) p
 
 async function speak({ id, text, voice, speed }) {
   const started = performance.now();
-  const list = sentences(finished(text));
+  const list = (english ? english.sentences : sentences)(finished(text));
   const chunks = [];
   let phonemeTime = 0;
   let modelTime = 0;
@@ -182,7 +192,8 @@ async function speak({ id, text, voice, speed }) {
 onmessage = async ({ data }) => {
   try {
     if (data.type === "load") {
-      await loadPhonemizer();
+      if (data.lang === "en") await loadEnglish();
+      else await loadPhonemizer();
       await loadModel(data.provider);
       postMessage({ type: "ready", voices: config.voices, sampleRate: config.sample_rate, provider });
     } else if (data.type === "speak") {

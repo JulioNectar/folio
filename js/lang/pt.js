@@ -614,4 +614,11 @@ export const PT = {
   'Open it': 'Abrir',
   'Back to your shelf': 'Voltar à sua estante',
   'Clear the search': 'Limpar a busca',
+  'Critical': 'Edição crítica',
+  'Fine press': 'Prensa artesanal',
+  'This book is read in': 'Este livro é lido em',
+  'it is not there any more': 'não está mais lá',
+  'no connection to {0}': 'sem conexão com {0}',
+  'Folio cannot read it': 'o Folio não consegue abri-lo',
+  'The voice only reads Portuguese and English': 'A voz só lê português e inglês',
 };

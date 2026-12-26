@@ -4,6 +4,7 @@
 import { tr } from './i18n.js';
 import { loadShelves, saveShelves } from './arrange.js';
 import { fromOf, relay } from './leaves.js';
+import { turnAround } from './turned.js';
 import { openPdf } from './pdfdoc.js';
 import * as store from './store.js';
 import { carry, setAlike } from './textbook.js';
@@ -141,7 +142,10 @@ async function join(mine, was, marks, theirs) {
     } finally {
       doc.destroy();
     }
-  } else relay(was, fromOf(mine)); // (its places counted as they are here)
+  } else {
+    if (!!was.turned !== !!mine.turned) marks = turnAround(was, marks); // (there it was read from the other end)
+    relay(was, fromOf(mine)); // (its places counted as they are here)
+  }
   const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
   mine.bookmarks = [...flags].sort((a, b) => a - b);
   const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };

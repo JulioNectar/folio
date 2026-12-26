@@ -22,11 +22,12 @@ import { acervo, anotar, buscar, dePassagem, mapaDe, mudarMapa, notasDe, porNota
 import { makeBackup, openBackup, restoreBackup } from './backup.js';
 import { telaGerada } from './capas.js';
 import { importFiles, makeBook, exportAnnotated, folderShelves, filesFromDrop } from './library.js';
-import { fromFor, fromOf, pageOf, pagesAt, relay, spreadOf } from './leaves.js';
+import { fromFor, fromOf, pageOf, pagesAt, pagesFor, realPage, relay, spreadOf } from './leaves.js';
 import { NUMS } from './words.js';
 import { ESCAN_V, comoLivro, examinar, mudarPaginas } from './escan.js';
 import * as pagestore from './pagestore.js';
-import { canvasToBlob, openPdf, readMeta, readOutline, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.js';
+import { turnAround } from './turned.js';
+import { canvasToBlob, openPdf, turnedDoc, readMeta, readOutline, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.js';
 import { COVER_V, coverCut, judgeCover } from './cover.js';
 import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.js';
 import { chooseLook, hexToRgb, luminance } from './textures.js';
@@ -332,18 +333,21 @@ class App {
     let kept = false;
     const r = this.reader;
     const open = r.isOpen && r.meta.id === meta.id;
-    if (meta.cut == null && fromFor(meta) > 1) {
+    const out = meta.turned ? pagesFor(meta) < meta.turned : fromFor(meta) > 1;
+    if (meta.cut == null && out) {
       // (you wrote on page 1: it stays inside too)
       const marks = open ? r.ink.marks : await store.getMarks(meta.id).catch(() => new Map());
-      if ((marks.get(1) || []).length) {
+      if ((marks.get(realPage(meta, 1)) || []).length) {
         meta.cut = 1;
         kept = true;
       }
     }
     const to = fromFor(meta);
-    if (to === fromOf(meta) || (open && r.phase !== 'reading')) return kept; // (one just being opened: once it is shut)
+    const pages = pagesFor(meta);
+    if ((to === fromOf(meta) && pages === meta.pages) || (open && r.phase !== 'reading')) return kept; // (one just being opened: once it is shut)
+    meta.pages = pages;
     relay(meta, to);
-    if (open) r.relaid(to);
+    if (open) r.relaid(to, pages);
     else this.shelf.relaid(meta);
     return true;
   }
@@ -423,7 +427,7 @@ class App {
           }
           if (unsure(m)) await this.judge(m, doc);
           if (m.pageTone && m.inner != null) continue;
-          const { tone, inner } = await samplePages(doc, fromOf(m));
+          const { tone, inner } = await samplePages(m.turned ? turnedDoc(doc) : doc, fromOf(m));
           // the library may have been reloaded meanwhile: write to the book as it is now
           const cur = this.metas.find((x) => x.id === m.id);
           if (!cur) continue;
@@ -661,6 +665,13 @@ class App {
     const r = this.reader;
     const achar = () => (r.isOpen && r.meta.id === id ? r.meta : this.metas.find((m) => m.id === id));
     let meta = achar();
+    // (virado como o Folio original vira, veio de uma cópia de lá: primeiro como o arquivo é, depois do nosso jeito)
+    if (meta && meta.turned) {
+      await this.turnBook(id);
+      avesso ??= true;
+      if (avesso === false && limpa === undefined && dupla === undefined) return;
+      meta = achar();
+    }
     const doc = await openPdf(await (await store.getFile(id)).arrayBuffer());
     let preso = false;
     try {
@@ -788,6 +799,29 @@ class App {
       const cur = this.currentMeta();
       this.arrange(cur && cur.id);
       this.titles.set(this.shelf.entries.map((e) => e.meta));
+      this.invalidate();
+    }
+  }
+
+  /** Read a PDF from right to left, or no more. Lying open, it stays open where you are. */
+  async turnBook(id) {
+    const r = this.reader;
+    const meta = () => (r.isOpen && r.meta.id === id ? r.meta : this.metas.find((m) => m.id === id));
+    while (r.isOpen && r.phase !== 'reading') await new Promise((ok) => setTimeout(ok, 120));
+    const open = r.isOpen && r.meta.id === id;
+    if (open) r.hold();
+    try {
+      const m = meta();
+      const marks = open ? r.ink.marks : await store.getMarks(id);
+      await store.turnBook(m, turnAround(m, marks));
+      const same = this.metas.find((x) => x.id === id);
+      if (same && same !== m) Object.assign(same, m);
+    } finally {
+      if (open) await r.reopen();
+    }
+    if (!open) {
+      const cur = this.currentMeta();
+      this.arrange(cur && cur.id);
       this.invalidate();
     }
   }
@@ -1465,13 +1499,26 @@ class App {
     return this.queueImport(files.length, () => this.takeFiles(files, shelfId));
   }
 
-  async takeFiles(files, shelfId) {
+  /** A text from the catalogue: fetched, and put on the shelf like any other. step(how far); → the book, or null. */
+  async fetchBook(row, { step, signal }) {
+    const { fetchRow, sourceOf } = await import('./catalogue.js');
+    const file = await fetchRow(row, { step: (p) => step(p * 0.8), signal });
+    const shelfId = this.shelf.mode === 'case' ? this.shelf.row.shelfId : null;
+    let res = null;
+    await this.queueImport(1, async () => {
+      res = await this.takeFiles([file], shelfId, { source: sourceOf(row), title: row.title, author: row.author, sure: /^(?:archive|gutenberg|standard)$/.test(row.lib), rtl: !!row.rtl, step: (p) => step(0.8 + 0.2 * p) });
+    });
+    if (res && res.failed.length) throw Object.assign(new Error('import'), { status: 'cannot be read' });
+    return res && (res.added[0] || (res.known[0] && res.known[0].meta));
+  }
+
+  async takeFiles(files, shelfId, about = null) {
     const s = this.shelves.find((x) => x.id === shelfId);
     const res = await importFiles(
       files,
       this.metas,
-      (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n),
-      { shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
+      (i, n, name) => (about ? about.step((i + 0.5) / n) : this.ui.toast(name, 60000, (i + 0.5) / n)),
+      { about, shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
     );
     this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
     if (res.added.length && !this.reader.isOpen) {
@@ -1481,6 +1528,7 @@ class App {
       this.metas = await this.guardados();
       this.libraryDirty = true;
     }
+    return res;
   }
 
   toggleMagnifier() {

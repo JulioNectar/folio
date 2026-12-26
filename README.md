@@ -28,7 +28,7 @@ They are not signed by Microsoft or Apple, so the first time:
 - A dragged page has weight: it lags, twists and settles. Turning many pages in a row gets faster.
 
 **Reading**
-- Reading aloud, in the browser and offline. Click any sentence to carry on from there. (Portuguese voice.)
+- Reading aloud, in the browser and offline. Click any sentence to carry on from there. Portuguese and English voices, chosen by the book's own language.
 - A dictionary and Wikipedia as a second 3D book, which lands beside yours and leafs to the word.
 - Notes on any passage; links and QR codes on the page can be clicked.
 - Books read from right to left.
@@ -38,7 +38,7 @@ They are not signed by Microsoft or Apple, so the first time:
 - Double pages are split; the shadow of the spine, dark borders and show-through are cleaned.
 
 **Library**
-- A room of free books from Project Gutenberg, with their covers: search, leaf through, take one to your shelf.
+- A room of free books with their covers: search, leaf through, take one to your shelf. Project Gutenberg, Standard Ebooks, Wikisource, the Internet Archive, and Greek, Latin and German libraries.
 - Books, notes and markers in SQLite, shared by your devices, through a small optional server.
 - English and Brazilian Portuguese (Settings → Language).
 

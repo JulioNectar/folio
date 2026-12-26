@@ -8,7 +8,7 @@ import { chooseLook } from './textures.js';
 import { estreiaDoLivro } from './paper.js';
 import { bookDims } from './book3d.js';
 import { strokePolygons, strokeLook } from './ink.js';
-import { fromFor, leavesOf, startOf } from './leaves.js';
+import { fromFor, leavesOf, realPage, startOf } from './leaves.js';
 import { NUMS } from './words.js';
 import * as store from './store.js';
 import { COVER_V, analyseCover, coverCut, judgeCover } from './cover.js';
@@ -24,10 +24,11 @@ function newId() {
  *   shelf, shelfName  put the new books on one of your shelves
  *   sectionFor(file)  their section on it (a folder's subfolder), or null
  *   onAdded(meta)     after each book is stored
+ *   about             from the catalogue: { source, title, author, sure (what it says of the book counts more than the file) }
  * @returns {Promise<{added: object[], skipped: string[], failed: string[], known: {meta, file}[]}>}
  *   known: files that were already in the library, with the book they are
  */
-export async function importFiles(files, existing, onProgress, { shelf = null, shelfName = null, order = null, sectionFor = null, onAdded = null } = {}) {
+export async function importFiles(files, existing, onProgress, { shelf = null, shelfName = null, order = null, sectionFor = null, onAdded = null, about = null } = {}) {
   const added = [];
   const skipped = [];
   const failed = [];
@@ -50,11 +51,11 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         const fp = await printOf(buf);
         if (known.has(fp)) {
           skipped.push(file.name);
-          if (byPrint.has(fp)) already.push({ meta: byPrint.get(fp), file });
+          if (byPrint.has(fp)) already.push({ meta: await cameFrom(byPrint.get(fp), about), file });
           continue;
         }
         const { meta, pdf, cover, made } = await makeBook(file, buf, fp, (x) => onProgress && onProgress(i + x - 0.5, list.length, file.name));
-        Object.assign(meta, { addedAt: Date.now() + i, shelf, shelfName, section: (shelf && sectionFor && sectionFor(file)) || null, ...(order != null ? { order: order + i } : {}) });
+        Object.assign(meta, { addedAt: Date.now() + i, ...(about && { source: about.source }), ...(about && about.title && about.sure && { title: about.title }), ...(about && about.author && (about.sure || !meta.author) && { author: about.author }), shelf, shelfName, section: (shelf && sectionFor && sectionFor(file)) || null, ...(order != null ? { order: order + i } : {}) });
         await store.addBook(meta, pdf, cover, made);
         known.add(fp);
         added.push(meta);
@@ -65,14 +66,15 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       const fp = `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
       if (known.has(fp)) {
         skipped.push(file.name);
-        if (byPrint.has(fp)) already.push({ meta: byPrint.get(fp), file });
+        if (byPrint.has(fp)) already.push({ meta: await cameFrom(byPrint.get(fp), about), file });
         continue;
       }
       let escan = await examinar(doc, renderPageToCanvas).catch((e) => (console.warn(tr('scan'), e), null));
-      const avesso = await daDireita(doc).catch(() => false);
+      const avesso = !!(about && about.rtl) || (await daDireita(doc).catch(() => false));
       if (avesso) escan = { v: ESCAN_V, limpa: false, dupla: null, ...escan, avesso };
       if (escan) doc = comoLivro(doc, escan);
       const m = await readMeta(doc, file.name);
+      if (about && about.sure) Object.assign(m, { title: about.title || m.title, author: about.author || m.author });
       const outline = await readOutline(doc);
       const coverW = 1024;
       const cover = await renderPageToCanvas(doc, avesso ? doc.numPages : 1, coverW, Math.round(coverW / m.coverAspect));
@@ -99,6 +101,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         fingerprint: fp,
         escanV: ESCAN_V,
         ...(escan && { escan }),
+        ...(about && { source: about.source }),
         look,
         estreia: estreiaDoLivro(fp),
         coverV: COVER_V,
@@ -123,6 +126,15 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
     }
   }
   return { added, skipped, failed, known: already };
+}
+
+/** (it was here before the catalogue brought it: now it is known there too) */
+async function cameFrom(meta, about) {
+  if (about && !meta.source) {
+    meta.source = about.source;
+    await store.putBook(meta);
+  }
+  return meta;
 }
 
 const isPdf = (f) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
@@ -310,7 +322,7 @@ export async function exportAnnotated(meta) {
   const { dupla, avesso } = meta.escan || {};
   const P = partes(dupla, pdf.getPageCount(), avesso); // (duas páginas do livro numa do PDF: escan.js)
   for (const [pageNum, strokes] of marks) {
-    const part = P[pageNum - 1];
+    const part = P[realPage(meta, pageNum) - 1];
     if (!part || part.vazia) continue;
     const page = pdf.getPage(part.de - 1);
     // page box (u across, v down) → PDF user space is a similarity: fix it from three points
@@ -346,7 +358,8 @@ export async function exportAnnotated(meta) {
       count++;
     }
   }
-  if (meta.rtl && !avesso) {
+  if (meta.turned) pdf.catalog.getOrCreateViewerPreferences().setReadingDirection(ReadingDirection.R2L);
+  else if (meta.rtl && !avesso) {
     // (here its last page lies first, as in the hand; elsewhere it's read from page 1)
     const all = pdf.getPages();
     for (let i = all.length - 1; i >= 0; i--) pdf.removePage(i);

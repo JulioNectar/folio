@@ -1,7 +1,8 @@
-// The library of free books (Project Gutenberg's): the way there and back, its search, and the card of the book in your
-// hand. The room itself is js/biblioteca.js; the list comes from servidor/gratuitos.mjs.
+// The library of free books: the way there and back, its search, and the card of the book in your hand. The room itself is
+// js/biblioteca.js; Project Gutenberg's books come from servidor/gratuitos.mjs, the other libraries' from js/acervos.js.
 import { LANG, tr } from './i18n.js';
 import { pedir } from './acervo.js';
+import { arquivoDe, folheavel, naParede, nasListas, nomeDe, pelaRede } from './acervos.js';
 import { Biblioteca, TEMAS } from './biblioteca.js';
 import { $, esc } from './ui-common.js';
 import * as store from './store.js';
@@ -192,8 +193,13 @@ export class GratisUI {
   async paredeGratis(lingua) {
     const P = this.bib.paredes;
     if (!P.has(lingua)) {
-      const d = await (await pedir(`gratuitos/estante?${new URLSearchParams({ lingua })}`)).json();
-      P.set(lingua, d.temas);
+      const [d, fora] = await Promise.allSettled([pedir(`gratuitos/estante?${new URLSearchParams({ lingua })}`).then((r) => r.json()), naParede(lingua)]);
+      const mais = fora.value || [];
+      if (d.status === 'rejected' && !mais.length) throw d.reason;
+      const temas = d.value ? d.value.temas : [];
+      temas.splice(1, 0, ...mais); // (after the great names)
+      if (d.status === 'rejected') return temas; // (asked again the next time)
+      P.set(lingua, temas);
     }
     return P.get(lingua);
   }
@@ -211,6 +217,8 @@ export class GratisUI {
     const aviso = $('bib-aviso');
     const lingua = this.linguaGratis;
     if (B.mao) this.devolver();
+    if (g.rede) g.rede.abort();
+    let tarde = null; // (libraries that take their time)
     try {
       let temas;
       let total = '';
@@ -218,16 +226,34 @@ export class GratisUI {
       if (!q) temas = await this.paredeGratis(lingua);
       else {
         const busca = async (l) => (await pedir(`gratuitos?${new URLSearchParams({ q, lingua: l })}`)).json();
-        let d = await busca(lingua);
-        let nome = '';
-        if (lingua && !d.total) {
+        g.rede = new AbortController();
+        const rede = pelaRede(q, lingua, g.rede.signal);
+        const [gut, listas] = await Promise.allSettled([busca(lingua), nasListas(q, lingua)]);
+        // (the others have a moment to answer; what comes later joins them)
+        const vindos = new Map();
+        rede.forEach((p, i) => p.then((t) => vindos.set(i, t)));
+        await Promise.race([Promise.all(rede), espera(1100)]);
+        let d = gut.value || { total: 0, livros: [] };
+        let nome = 'Project Gutenberg';
+        temas = [...(listas.value || []), ...[...vindos.values()].filter(Boolean)];
+        if (vindos.size < rede.length) tarde = rede.filter((_, i) => !vindos.has(i));
+        if (gut.status === 'rejected' && !temas.length && !tarde) throw gut.reason;
+        if (lingua && !d.total && !temas.length && gut.value) {
           d = await busca('');
           if (d.total) nome = tr('In other languages');
         }
-        total = d.total;
-        temas = [{ chave: 'achados', nome, total: d.total, livros: d.livros }];
-        if (!d.total) dito = tr('Nothing found.');
-        else if (d.total > d.livros.length) dito = tr('The first {0}: write more to narrow it down.', d.livros.length);
+        if (d.total) temas.unshift({ chave: 'achados', nome, total: d.total, livros: d.livros });
+        total = temas.reduce((s, t) => s + t.total, 0);
+        if (!temas.length) {
+          if (tarde) {
+            temas = (await Promise.all(tarde)).filter(Boolean);
+            tarde = null;
+            total = temas.reduce((s, t) => s + t.total, 0);
+          }
+          if (!total) temas = [{ chave: 'achados', nome: '', total: 0, livros: [] }];
+        }
+        if (!total) dito = tr('Nothing found.');
+        else if (temas.length === 1 && total > temas[0].livros.length) dito = tr('The first {0}: write more to narrow it down.', temas[0].livros.length);
       }
       if (n !== g.vez || !this.naBiblioteca) return;
       // the lamps go down for a moment, and the shelves are others
@@ -243,6 +269,7 @@ export class GratisUI {
       B.luzPara = 1;
       this.temasGratis();
       this.poeBiblioteca();
+      if (tarde) this.juntaGratis(n, tarde, temas);
     } catch (e) {
       B.luzPara = 1;
       if (n === g.vez) this.toast(e.status ? e.message : tr('The Folio server is not answering'), 4000);
@@ -250,10 +277,26 @@ export class GratisUI {
     this.app.invalidate();
   }
 
+  /** What came late goes on at the end of the shelves, once your hands are empty. */
+  async juntaGratis(n, tarde, temas) {
+    const B = this.app.biblioteca;
+    const g = this.bib;
+    const mais = (await Promise.all(tarde)).filter(Boolean);
+    const aqui = () => n === g.vez && this.naBiblioteca && B.noAr;
+    while (aqui() && (B.mao || g.ponto || g.vindo.size)) await espera(300);
+    if (!mais.length || !aqui()) return;
+    const todos = [...temas, ...mais];
+    await B.traz(todos, { x: B.x });
+    if (!aqui()) return;
+    $('bib-busca').querySelector('.n').textContent = todos.reduce((s, t) => s + t.total, 0).toLocaleString(LANG);
+    this.temasGratis();
+    this.app.invalidate();
+  }
+
   temasGratis() {
     const B = this.app.biblioteca;
     const T = B.temas;
-    $('bib-temas').innerHTML = T.length > 1 ? T.map((t, i) => `<button type="button" data-tema="${i}">${esc(TEMAS[t.chave] || t.chave)}</button>`).join('') : '';
+    $('bib-temas').innerHTML = T.length > 1 ? T.map((t, i) => `<button type="button" data-tema="${i}">${esc(t.nome || TEMAS[t.chave] || t.chave)}</button>`).join('') : '';
     this.bib.tema = null;
     this.segueBiblioteca();
   }
@@ -320,7 +363,7 @@ export class GratisUI {
   /** Your own copy of it, if you have one. */
   minhaCopia(id) {
     const { metas } = this.app;
-    return metas.find((m) => m.gutenberg === id);
+    return metas.find((m) => m.gutenberg === id || m.source === id);
   }
 
   fichaGratis() {
@@ -330,6 +373,8 @@ export class GratisUI {
     const vem = this.bib.vindo.get(b.id);
     const tem = this.minhaCopia(b.id);
     let lingua = b.lingua;
+    const de = b.row ? nomeDe(b.row.lib) : 'Project Gutenberg';
+    const mais = b.row ? [b.row.more, b.row.volume, b.row.year].filter(Boolean).join(' · ') : '';
     try {
       const nomes = new Intl.DisplayNames([LANG], { type: 'language' });
       lingua = b.lingua.split(/;\s*/).map((l) => nomes.of(l)).join(', ');
@@ -337,16 +382,25 @@ export class GratisUI {
       /* (its code will do) */
     }
     const f = $('bib-ficha');
-    const folheia = !tem && `<button type="button" data-faz="folheia"${vem ? ' disabled' : ''}>${vem === 'folheia' ? tr('Opening…') : tr('Leaf through it')}</button>`;
-    f.innerHTML = `<h2>${esc(b.titulo)}</h2>${b.autor ? `<p>${esc(b.autor)}</p>` : ''}<p class="origem">${esc(lingua ? lingua[0].toUpperCase() + lingua.slice(1) : '')} · Project Gutenberg</p>
+    const folheia = !tem && folheavel(b) && `<button type="button" data-faz="folheia"${vem ? ' disabled' : ''}>${vem === 'folheia' ? tr('Opening…') : tr('Leaf through it')}</button>`;
+    f.innerHTML = `<h2>${esc(b.titulo)}</h2>${b.autor ? `<p>${esc(b.autor)}</p>` : ''}${mais ? `<p class="origem">${esc(mais)}</p>` : ''}<p class="origem">${[lingua && lingua[0].toUpperCase() + lingua.slice(1), de].filter(Boolean).map(esc).join(' · ')}</p>
       <div class="faz">${tem ? `<button type="button" class="sim" data-faz="abre">${tr('Open it')}</button>` : `<button type="button" class="sim" data-faz="traz"${vem ? ' disabled' : ''}>${vem === 'traz' ? tr('Coming…') : tr('Take it to my shelf')}</button>`}${folheia || ''}<button type="button" data-faz="volta">${tr('Put it back')}</button></div>`;
     f.hidden = false;
   }
 
   async arquivoGratis(b) {
+    if (b.row) return arquivoDe(b, { step: (p) => this.quantoVeio(b, p) });
     const blob = await (await pedir(`gratuitos/${b.id}`)).blob();
     const nome = `${b.titulo.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || b.id}.epub`;
     return new File([blob], nome, { type: 'application/epub+zip' });
+  }
+
+  /** How much of it is here, on its button. */
+  quantoVeio(b, p) {
+    const mao = this.naBiblioteca && this.app.biblioteca.mao;
+    const como = this.bib.vindo.get(b.id);
+    const el = mao && como && mao.meta.livro === b && $('bib-ficha').querySelector(`[data-faz="${como}"]`);
+    if (el) el.textContent = `${como === 'traz' ? tr('Coming…') : tr('Opening…')} ${Math.round(100 * p)}%`;
   }
 
   /** Open it here and now, without taking it: closed again, it is back in its row. */
@@ -359,7 +413,7 @@ export class GratisUI {
     this.fichaGratis();
     const B = app.biblioteca;
     try {
-      const meta = await app.visitar(await this.arquivoGratis(b), { gutenberg: b.id });
+      const meta = await app.visitar(await this.arquivoGratis(b), b.row ? { source: b.id } : { gutenberg: b.id });
       g.vindo.delete(b.id);
       if (!B.noAr || B.mao !== e) {
         // (put back in the meantime)
@@ -375,7 +429,7 @@ export class GratisUI {
       });
     } catch (err) {
       console.warn('gutenberg', err);
-      this.toast(tr('can’t bring {0}: {1}', b.titulo.slice(0, 60), err.status ? err.message : tr('The Folio server is not answering')), 6000);
+      this.toast(tr('can’t bring {0}: {1}', b.titulo.slice(0, 60), this.porqueNao(err, b)), 6000);
     }
     g.vindo.delete(b.id);
     if (this.naBiblioteca) this.fichaGratis();
@@ -389,6 +443,12 @@ export class GratisUI {
     g.vindo.set(b.id, 'traz');
     this.fichaGratis();
     try {
+      if (b.row) {
+        await app.fetchBook(b.row, { step: (p) => this.quantoVeio(b, p) });
+        g.vindo.delete(b.id);
+        if (this.naBiblioteca) this.fichaGratis();
+        return;
+      }
       const arquivo = await this.arquivoGratis(b);
       const antes = new Set(app.metas.map((m) => m.id));
       await app.addFiles([arquivo]);
@@ -400,10 +460,16 @@ export class GratisUI {
         store.putBooks([novo]).catch((err) => console.warn('gutenberg', err));
       }
     } catch (err) {
-      this.toast(tr('can’t bring {0}: {1}', b.titulo.slice(0, 60), err.status ? err.message : tr('The Folio server is not answering')), 6000);
+      this.toast(tr('can’t bring {0}: {1}', b.titulo.slice(0, 60), this.porqueNao(err, b)), 6000);
     }
     g.vindo.delete(b.id);
     if (this.naBiblioteca) this.fichaGratis();
+  }
+
+  porqueNao(err, b) {
+    if (!b.row) return err.status ? err.message : tr('The Folio server is not answering');
+    if (typeof err.status === 'string') return tr('Folio cannot read it');
+    return err.status === 404 ? tr('it is not there any more') : typeof err.status === 'number' ? `${nomeDe(b.row.lib)}: ${err.status}` : tr('no connection to {0}', nomeDe(b.row.lib));
   }
 
   async abrirGratis(e) {

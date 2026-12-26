@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { gunzipSync } from 'node:zlib';
 
 const ORIGEM = process.env.GUTENBERG || 'https://www.gutenberg.org';
+const ARQUIVO = process.env.ARQUIVO || 'https://archive.org';
 const CAB = { 'user-agent': 'FolioLeitor/1.0' };
 const SEMANA = 7 * 86400e3;
 const MAIOR = 150e6;
@@ -205,7 +206,16 @@ function capas(pasta) {
     const b = r && /^image\/(jpeg|png)/.test(r.headers.get('content-type') || '') ? Buffer.from(await r.arrayBuffer()) : null;
     return b && b.length <= CAPA_MAIOR ? b : Buffer.alloc(0); // (vazia: não tem; não se pergunta de novo)
   };
+  // (a digitalização no Internet Archive: a miniatura da primeira página)
+  const doArquivo = async (id) => {
+    const r = await fetch(`${ARQUIVO}/services/img/${encodeURIComponent(id)}`, { headers: CAB, signal: AbortSignal.timeout(20e3) });
+    if (r.ok && !/notfound/.test(r.url) && !(+r.headers.get('content-length') > CAPA_MAIOR)) return imagem(r);
+    await r.body?.cancel();
+    if (r.ok || r.status === 404) return Buffer.alloc(0);
+    throw new Error(`o Internet Archive respondeu ${r.status}`);
+  };
   const buscar = async (id, grande) => {
+    if (typeof id === 'string') return doArquivo(id);
     if (!grande) return imagem(await pega(`${id}/pg${id}.cover.medium.jpg`));
     // (o começo da página do livro diz qual das imagens é a capa)
     const r = await pega(`${id}/pg${id}-images.html`, { headers: { range: 'bytes=0-12000' } });
@@ -217,7 +227,7 @@ function capas(pasta) {
     return src ? imagem(await pega(`${id}/${src[1]}`)) : Buffer.alloc(0);
   };
   return async (id, grande) => {
-    const arq = join(lugar, `${id}${grande ? 'g' : ''}.img`);
+    const arq = join(lugar, typeof id === 'string' ? `a-${id}.img` : `${id}${grande ? 'g' : ''}.img`);
     if (existsSync(arq)) return readFileSync(arq);
     if (!vindo.has(arq))
       vindo.set(
@@ -298,13 +308,13 @@ export function rotasGratuitas(pasta) {
       json(res, paredes.get(l));
       return true;
     }
-    const c = /^\/api\/gratuitos\/capa\/(\d{1,7})(\/grande)?$/.exec(p);
+    const c = /^\/api\/gratuitos\/capa\/(?:(\d{1,7})(\/grande)?|arquivo\/([\w-][\w.-]{0,119}))$/.exec(p);
     if (c) {
       let b;
       try {
-        b = await capa(+c[1], !!c[2]);
+        b = await capa(c[3] || +c[1], !!c[2]);
       } catch {
-        throw falha(502, 'Project Gutenberg did not answer');
+        throw falha(502, c[3] ? 'the Internet Archive did not answer' : 'Project Gutenberg did not answer');
       }
       if (!b.length) throw falha(404, 'it does not exist');
       res.writeHead(200, { 'content-type': b[0] === 0x89 ? 'image/png' : 'image/jpeg', 'content-length': b.length, 'cache-control': 'private, max-age=2592000' });

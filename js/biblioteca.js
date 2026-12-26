@@ -942,7 +942,7 @@ export class Biblioteca {
     e.mats.endpaper.visible = true;
     const res = Math.min(72, (this.app.height * 0.62 * this.app.renderer.getPixelRatio()) / e.d.Hc);
     if (!e.capaTex || (!e.arte && e.capaRes < res - 1)) this.capa(e, res);
-    if (e.arte && !e.figura)
+    if (!e.figura && this.capas.temGrande(e.meta.livro.id))
       this.capas.grande(e.meta.livro.id).then((c) => {
         if (!c || !e.model || this.mao !== e) return;
         e.figura = c;

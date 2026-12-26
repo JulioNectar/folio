@@ -3,7 +3,7 @@ import { tr, number } from './i18n.js';
 import { ICON, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { $, choose, esc } from './ui-common.js';
-import { VELOCIDADES, VOZES } from './voz.js';
+import { LINGUAS, VELOCIDADES, VOZES } from './voz.js';
 
 const TEMPOS = [0, 15, 30, 60];
 const vel = (v) => `${number(v)}×`;
@@ -26,6 +26,7 @@ export class VozUI {
     $('voz-pop').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.dataset.lingua) v().mudarLingua(b.dataset.lingua);
       if (b.dataset.voz) v().mudar({ voz: +b.dataset.voz });
       if (b.dataset.vel) v().mudar({ vel: +b.dataset.vel });
       if ('notas' in b.dataset) v().mudar({ notas: !v().op.notas });
@@ -87,10 +88,12 @@ export class VozUI {
   fillVoz() {
     const v = this.app.voz;
     if (!v.fimEm) this.tempo = 0;
-    $('voz-pop').innerHTML = `<h3>${tr('Voice')}</h3><div class="seg" role="radiogroup" aria-label="${tr('Voice')}">${VOZES.map((x) => `<button type="button" role="radio" data-voz="${x.id}">${x.nome}</button>`).join('')}</div>
+    $('voz-pop').innerHTML = `<h3>${tr('This book is read in')}</h3><div class="seg" role="radiogroup" aria-label="${tr('This book is read in')}">${LINGUAS.map((x) => `<button type="button" role="radio" data-lingua="${x.id}" lang="${x.id}">${x.nome}</button>`).join('')}</div>
+      <h3>${tr('Voice')}</h3><div class="seg" role="radiogroup" aria-label="${tr('Voice')}">${VOZES.map((x) => `<button type="button" role="radio" data-voz="${x.id}">${x.nome}</button>`).join('')}</div>
       <h3>${tr('Speed')}</h3><div class="vels" role="radiogroup" aria-label="${tr('Speed')}">${VELOCIDADES.map((x) => `<button type="button" role="radio" data-vel="${x}">${vel(x)}</button>`).join('')}</div>
       <h3>${tr('Pause after')}</h3><div class="seg" role="radiogroup" aria-label="${tr('Pause after')}">${TEMPOS.map((m) => `<button type="button" role="radio" data-min="${m}">${m ? `${m} min` : tr('Never')}</button>`).join('')}</div>
       <div class="line"><span>${tr('Read the footnotes')}</span><button type="button" class="switch" role="switch" aria-label="${tr('Read the footnotes')}" aria-checked="${!!v.op.notas}" data-notas></button></div>`;
+    choose($('voz-pop'), 'lingua', v.lingua);
     choose($('voz-pop'), 'voz', v.op.voz);
     choose($('voz-pop'), 'vel', v.op.vel);
     choose($('voz-pop'), 'min', this.tempo || 0);
