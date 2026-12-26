@@ -1,0 +1,30 @@
+[package]
+name = "folio"
+version = "2.0.0"
+description = "Folio"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+tiny_http = "0.12"
+ureq = { version = "2.12", features = ["proxy-from-env"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+regex = "1"
+unicode-normalization = "0.1"
+flate2 = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
